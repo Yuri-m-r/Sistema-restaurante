@@ -4,7 +4,7 @@ Aplicação web multiempresa para gestão de cozinha: cadastro de produtos (insu
 
 > Projeto de estudo e portfólio, construído de forma incremental.
 
-**Demo:** _adicione aqui o link do GitHub Pages_
+**Demo:** (https://yuri-m-r.github.io/Sistema-restaurante/)
 
 ## Tecnologias
 
