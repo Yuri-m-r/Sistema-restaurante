@@ -13,7 +13,11 @@ export const useFetch = <T>({
     status: "loading",
   });
   const [isFetching, setIsFetching] = useState(true);
-
+  const [refetchIndex, setRefetchIndex] = useState(0);
+  // ------------- Refetch data -------------
+  const refetch = () => {
+    setRefetchIndex((prev) => prev + 1);
+  };
   useEffect(() => {
     let ignore = false;
     const executeFetch = async () => {
@@ -54,11 +58,12 @@ export const useFetch = <T>({
     return () => {
       ignore = true;
     };
-  }, [fetcher, errorMessage, keepPreviousData]);
+  }, [fetcher, errorMessage, keepPreviousData, refetchIndex]);
   // ------------- Return data -------------
   return {
     response,
     setResponse,
     isFetching,
+    refetch,
   };
 };

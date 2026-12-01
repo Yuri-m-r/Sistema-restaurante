@@ -1,5 +1,10 @@
 // ------------- Import api -------------
-import { api } from "./api";
+import { supabase } from "./supabaseClient";
+// ------------- Import utils -------------
+import { toCamelCase } from "../utils/toCamelCase";
+import { InUseError } from "../errors/InUseError";
+import { normalizeSearch } from "../utils/normalizeSearch";
+import { techDataSheetCategoryOptions } from "../constants/techDataSheetCategoryOptions";
 // ------------- Import types -------------
 import type {
   TechDataSheet,
@@ -7,171 +12,157 @@ import type {
   NewTechDataSheet,
   EditedTechDataSheet,
 } from "../types/techDataSheetType";
-import type { MenuItems } from "../types/menuType";
+import type { Product } from "../types/productType";
 
-// ------------- Get tech data sheet -------------
+// ------------- Get tech data sheets -------------
 export const searchDataSheets = async (search: string = "") => {
-  const term = search.trim();
+  const term = normalizeSearch(search.trim());
 
-  const response = await api.get<TechDataSheet[]>("/techDataSheets", {
-    params: {
-      ...(term && {
-        _where: JSON.stringify({
-          or: [{ name: { contains: term } }, { category: { contains: term } }],
-        }),
-      }),
-    },
-  });
+  const { data, error } = await supabase
+    .from("tech_data_sheets")
+    .select("*")
+    .order("name");
 
-  return response.data;
-};
-export const getDataSheetItems = async (id: string) => {
-  const response = await api.get<TechDataSheetItem[]>("/itemDetails", {
-    params: { techDataSheetsId: id },
-  });
-
-  return response.data;
-};
-
-// ------------- Delete tech data sheet -------------
-export const deleteTechDataSheet = async (id: string) => {
-  const response = await api.delete<TechDataSheet>(`/techDataSheets/${id}`);
-
-  return response.data;
-};
-
-export const deleteDataSheetItems = async (id: string) => {
-  const data = await getDataSheetItems(id);
-
-  await Promise.all(data.map((item) => api.delete(`/itemDetails/${item.id}`)));
-};
-
-// ------------- Create tech data sheet -------------
-const createDataSheet = async (dataSheet: NewTechDataSheet) => {
-  const response = await api.post<TechDataSheet>("/techDataSheets", {
-    companyId: dataSheet.companyId,
-    name: dataSheet.name,
-    yield: dataSheet.yield,
-    yieldUnit: dataSheet.yieldUnit,
-    obs: dataSheet.obs,
-    prepTime: dataSheet.prepTime,
-    category: dataSheet.category,
-    creationDate: dataSheet.creationDate,
-    lastRevision: dataSheet.lastRevision,
-  });
-  return response.data;
-};
-
-const createDataSheetItems = async (
-  itemDetails: NewTechDataSheet,
-  dataSheet: TechDataSheet,
-) => {
-  const results = await Promise.allSettled(
-    itemDetails.products.map((item) =>
-      api.post<TechDataSheetItem>("/itemDetails", {
-        techDataSheetsId: dataSheet.id,
-        productId: item.productId,
-        quantity: item.quantity,
-      }),
-    ),
-  );
-
-  const created = results
-    .filter((r) => r.status === "fulfilled")
-    .map((r) => r.value.data);
-
-  const failed = results.find((r) => r.status === "rejected");
-
-  if (failed) {
-    try {
-      await Promise.all(
-        created.map((item) => api.delete(`/itemDetails/${item.id}`)),
-      );
-    } catch (rollbackError) {
-      console.error("Rollback dos itens falhou", rollbackError);
-    }
-    throw failed.reason;
+  if (error) {
+    throw error;
   }
 
-  return created;
+  const TechDataSheets = (data ?? []).map((row) =>
+    toCamelCase<TechDataSheet>(row),
+  );
+
+  if (!term) return TechDataSheets;
+
+  // ------------- Filter by name or category -------------
+  return TechDataSheets.filter((techDataSheet) => {
+    const categoryLabel =
+      techDataSheetCategoryOptions.find(
+        (option) => option.value === techDataSheet.category,
+      )?.label ?? "";
+
+    return [techDataSheet.name, techDataSheet.category, categoryLabel].some(
+      (text) => normalizeSearch(text).includes(term),
+    );
+  });
 };
 
+// ------------ Get tech data sheet items with products -------------
+export const getDataSheetItems = async (ids: string[]) => {
+  const { data, error } = await supabase
+    .from("item_details")
+    .select(
+      `
+      *,
+      product:products(*)
+    `,
+    )
+    .in("tech_data_sheet_id", ids);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []).map((row) => ({
+    ...toCamelCase<TechDataSheetItem>(row),
+    product: toCamelCase<Product>(row.product),
+  }));
+};
+// ------------- Delete tech data sheet -------------
+export const deleteTechDataSheet = async (id: string) => {
+  const { data, error } = await supabase
+    .from("tech_data_sheets")
+    .delete()
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === "23503") {
+      throw new InUseError(
+        "Não é possível excluir esta ficha técnica porque ela está sendo utilizada em um cardápio.",
+      );
+    }
+
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error(
+      "Ficha técnica não encontrada ou você não tem permissão para excluí-la.",
+    );
+  }
+
+  return toCamelCase<TechDataSheet>(data);
+};
+
+// ------------- Create complete tech data sheet -------------
 export const createCompleteTechDataSheet = async (
   dataSheet: NewTechDataSheet,
 ) => {
-  const createdDataSheet = await createDataSheet(dataSheet);
+  const { data, error } = await supabase.rpc(
+    "create_complete_tech_data_sheet",
+    {
+      p_name: dataSheet.name,
+      p_yield: dataSheet.yield,
+      p_yield_unit: dataSheet.yieldUnit,
+      p_prep_time: dataSheet.prepTime,
+      p_category: dataSheet.category,
+      p_obs: dataSheet.obs,
+      p_items: dataSheet.products.map((item) => ({
+        product_id: item.productId,
+        quantity: item.quantity,
+      })),
+    },
+  );
 
-  try {
-    await createDataSheetItems(dataSheet, createdDataSheet);
-  } catch (error) {
-    try {
-      await deleteTechDataSheet(createdDataSheet.id);
-    } catch (rollbackError) {
-      console.error("Rollback da ficha falhou", rollbackError);
+  if (error) {
+    if (error.code === "23505") {
+      throw new InUseError(
+        "Não é possível criar uma ficha técnica com o mesmo nome.",
+      );
+    }
+
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error("A criação da ficha técnica não retornou dados.");
+  }
+
+  return toCamelCase<TechDataSheet>(data.tech_data_sheet);
+};
+// ------------- Update complete tech data sheet -------------
+
+export const updateCompleteTechDataSheet = async (
+  dataSheet: EditedTechDataSheet,
+) => {
+  const { data, error } = await supabase.rpc(
+    "update_complete_tech_data_sheet",
+    {
+      p_tech_data_sheet_id: dataSheet.id,
+      p_name: dataSheet.name,
+      p_yield: dataSheet.yield,
+      p_yield_unit: dataSheet.yieldUnit,
+      p_prep_time: dataSheet.prepTime,
+      p_category: dataSheet.category,
+      p_obs: dataSheet.obs,
+      p_items: dataSheet.products.map((item) => ({
+        product_id: item.productId,
+        quantity: item.quantity,
+      })),
+    },
+  );
+
+  if (error) {
+    if (error.code === "23505") {
+      throw new InUseError("Já existe um cadastro com este nome.");
     }
     throw error;
   }
 
-  return createdDataSheet;
-};
+  if (!data) {
+    throw new Error("A atualização da ficha técnica não retornou dados.");
+  }
 
-// ------------- Update tech data sheet -------------
-export const updateDataSheet = async (dataSheet: EditedTechDataSheet) => {
-  const response = await api.put<TechDataSheet>(
-    `/techDataSheets/${dataSheet.id}`,
-    {
-      companyId: dataSheet.companyId,
-      name: dataSheet.name,
-      yield: dataSheet.yield,
-      yieldUnit: dataSheet.yieldUnit,
-      obs: dataSheet.obs,
-      prepTime: dataSheet.prepTime,
-      category: dataSheet.category,
-      creationDate: dataSheet.creationDate,
-      lastRevision: dataSheet.lastRevision,
-    },
-  );
-
-  return response.data;
-};
-
-export const updateDataSheetItems = async (
-  editedDataSheet: EditedTechDataSheet,
-  currentItems: TechDataSheetItem[],
-) => {
-  const removedItems = currentItems.filter(
-    (current) =>
-      !editedDataSheet.products.some((item) => item.id === current.id),
-  );
-
-  const responses = await Promise.all(
-    editedDataSheet.products.map((item) => {
-      const body = {
-        techDataSheetsId: editedDataSheet.id,
-        productId: item.productId,
-        quantity: item.quantity,
-      };
-
-      return item.id
-        ? api.put<TechDataSheetItem>(`/itemDetails/${item.id}`, {
-            ...body,
-            id: item.id,
-          })
-        : api.post<TechDataSheetItem>("/itemDetails", body);
-    }),
-  );
-  await Promise.all(
-    removedItems.map((item) => api.delete(`/itemDetails/${item.id}`)),
-  );
-
-  return responses.map((res) => res.data);
-};
-
-// ------------- Is tech data sheet in use -------------
-
-export const isTechDataSheetInUse = async (techDataSheetsId: string) => {
-  const response = await api.get<MenuItems[]>("/menuItems", {
-    params: { techDataSheetsId },
-  });
-  return response.data.length > 0;
+  return toCamelCase<TechDataSheet>(data.tech_data_sheet);
 };

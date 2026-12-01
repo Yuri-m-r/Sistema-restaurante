@@ -8,7 +8,7 @@ export type TechDataSheet = {
   name: string;
   yield: number;
   yieldUnit: UnitOption;
-  creationDate: string;
+  createdAt: string;
   lastRevision: string;
   prepTime: number;
   category: TechDataSheetCategoryOption;
@@ -17,14 +17,13 @@ export type TechDataSheet = {
 
 export type TechDataSheetItem = {
   id: string;
-  techDataSheetsId: string;
+  techDataSheetId: string;
   productId: string;
   quantity: number;
 };
 
 // ---------- Forms types ----------
 type TechDataSheetFormItem = {
-  id: string | undefined;
   productId: string;
   quantity: number | "";
   rowKey: string;
@@ -34,11 +33,12 @@ export type TechDataSheetFormValues = Omit<
   TechDataSheet,
   | "id"
   | "yield"
-  | "creationDate"
+  | "createdAt"
   | "lastRevision"
   | "prepTime"
   | "category"
   | "yieldUnit"
+  | "companyId"
 > & {
   yield: number | "";
   yieldUnit: UnitOption | "";
@@ -50,27 +50,28 @@ export type TechDataSheetFormValues = Omit<
 // ---------- Send API types ----------
 export type NewTechDataSheetItem = Omit<
   TechDataSheetItem,
-  "id" | "techDataSheetsId"
+  "id" | "techDataSheetId"
 >;
 
-export type EditedTechDataSheetItem = NewTechDataSheetItem & {
-  id?: string;
-};
-
-export type NewTechDataSheet = Omit<TechDataSheet, "id"> & {
+export type NewTechDataSheet = Omit<
+  TechDataSheet,
+  "id" | "companyId" | "createdAt" | "lastRevision"
+> & {
   products: NewTechDataSheetItem[];
 };
 
 export type EditedTechDataSheet = Omit<NewTechDataSheet, "products"> & {
   id: string;
-  products: EditedTechDataSheetItem[];
+  products: {
+    productId: string;
+    quantity: number;
+  }[];
 };
 
 // ---------- Props and modal state types ----------
 export type TechDataSheetViewModalProps = {
   onClose: () => void;
   dataSheet: TechDataSheet;
-  products: Product[];
 };
 
 type BaseProps = {

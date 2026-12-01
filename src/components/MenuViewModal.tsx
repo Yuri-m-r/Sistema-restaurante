@@ -7,12 +7,11 @@ import { Modal } from "./Modal";
 import { ViewAllTechDataSheet } from "./ViewAllTechDataSheet";
 import { ViewRequest } from "./ViewRequest";
 // ------------- Import hooks -------------
-import { useMenuItemsWithDataSheet } from "../hooks/useMenuItemsWithDataSheet";
 import { useTechDataSheetItem } from "../hooks/useTechDataSheetItem";
-import { useProduct } from "../hooks/useProduct";
 // ------------- Import utils -------------
 import { handlePrint } from "../utils/handlePrint";
 import { formatNumber } from "../utils/formatNumber";
+import { useMenuItem } from "../hooks/useMenuItem";
 
 export const MenuViewModal = ({ onClose, menu }: MenuViewModalProps) => {
   // ------------- State -------------
@@ -20,7 +19,7 @@ export const MenuViewModal = ({ onClose, menu }: MenuViewModalProps) => {
 
   // ------------- Get menu items with data sheets -------------
 
-  const { response } = useMenuItemsWithDataSheet(menu.id);
+  const { response } = useMenuItem(menu.id);
 
   const dataSheets = useMemo(
     () =>
@@ -32,48 +31,28 @@ export const MenuViewModal = ({ onClose, menu }: MenuViewModalProps) => {
 
   const dataSheetsId = dataSheets.map((dataSheet) => dataSheet.id);
 
-  // ------------- Load products and data sheets -------------
-  const { response: dataSheetItems } = useTechDataSheetItem(dataSheetsId);
+  // ------------- Load data sheet items with products -------------
 
-  const { response: productsResponse } = useProduct();
+  const { response: dataSheetItems } = useTechDataSheetItem(dataSheetsId);
 
   // ------------- Combine data -------------
 
   const techDataSheetsWithItems =
-    dataSheetItems.status === "success" && productsResponse.status === "success"
+    dataSheetItems.status === "success"
       ? dataSheets.map((sheet) => ({
           techDataSheet: sheet,
-          itemsDetails: dataSheetItems.data.flatMap((item) => {
-            if (item.techDataSheetsId !== sheet.id) return [];
-
-            const product = productsResponse.data.find(
-              (product) => product.id === item.productId,
-            );
-
-            return product ? [{ ...item, product }] : [];
-          }),
+          itemsDetails: dataSheetItems.data.filter(
+            (item) => item.techDataSheetId === sheet.id,
+          ),
         }))
       : [];
-
   // ------------- Show status messages ------------
 
   const getStatusMessage = () => {
-    if (
-      dataSheetItems.status === "loading" ||
-      productsResponse.status === "loading" ||
-      response.status === "loading"
-    ) {
+    if (dataSheetItems.status === "loading" || response.status === "loading") {
       return (
         <p role="status" className="status-text">
           Carregando fichas técnicas...
-        </p>
-      );
-    }
-
-    if (productsResponse.status === "error") {
-      return (
-        <p role="alert" className="alert alert--error">
-          {productsResponse.error}
         </p>
       );
     }
@@ -107,7 +86,6 @@ export const MenuViewModal = ({ onClose, menu }: MenuViewModalProps) => {
     response.status === "success" &&
     dataSheetItems.status === "success" &&
     dataSheetItems.data.length > 0 &&
-    productsResponse.status === "success" &&
     techDataSheetsWithItems.length > 0;
 
   // ------------- Render -------------

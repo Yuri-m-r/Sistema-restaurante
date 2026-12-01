@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useFetch } from "./useFetch";
 
 import { getMenuItems } from "../api/menuApi";
-import type { MenuItems } from "../types/menuType";
+import type { MenuItemsWithTechDataSheet } from "../types/menuType";
 
 // ------------- Fetch menu items -------------
 export const useMenuItem = (menuId: string | undefined) => {
@@ -14,7 +14,7 @@ export const useMenuItem = (menuId: string | undefined) => {
     return getMenuItems(menuId);
   }, [menuId]);
 
-  const { response } = useFetch<MenuItems[]>({
+  const { response } = useFetch<MenuItemsWithTechDataSheet[]>({
     fetcher: fetchMenuItems,
     errorMessage: "Não foi possível carregar os itens do cardápio",
   });

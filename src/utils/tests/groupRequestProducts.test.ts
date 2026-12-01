@@ -21,7 +21,7 @@ const makeSheet = (
     name: `Ficha técnica ${id}`,
     yield: 10,
     yieldUnit: "KG",
-    creationDate: "2026-01-01",
+    createdAt: "2026-01-01",
     lastRevision: "2026-01-01",
     prepTime: 30,
     category: "PRATO PRINCIPAL",
@@ -30,7 +30,7 @@ const makeSheet = (
   itemsDetails: [
     {
       id: "1",
-      techDataSheetsId: id,
+      techDataSheetId: id,
       productId: "1",
       quantity,
       product: {
@@ -39,7 +39,7 @@ const makeSheet = (
         name: "Arroz",
         unit: "KG",
         cost: 5,
-        category: "GRÃOS CEREAIS",
+        category: "GRÃOS E CEREAIS",
       },
     },
   ],
@@ -52,7 +52,7 @@ const makeProduct = (
   quantity: number,
 ): GroupRequestProducts["techDataSheetsWithItems"][number]["itemsDetails"][number] => ({
   id: `item-${id}`,
-  techDataSheetsId: "1",
+  techDataSheetId: "1",
   productId: id,
   quantity,
   product: {
@@ -61,7 +61,7 @@ const makeProduct = (
     name,
     unit,
     cost: 5,
-    category: "GRÃOS CEREAIS",
+    category: "GRÃOS E CEREAIS",
   },
 });
 

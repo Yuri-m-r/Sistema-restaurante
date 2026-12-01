@@ -48,7 +48,8 @@ export function Combobox<T extends ComboboxOption>({
 
   // ------------- Handle change -------------
   const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setQuery(event.target.value);
+    const typed = event.target.value;
+    setQuery(!isOpen && selected ? typed.replace(selected.name, "") : typed);
     setIsOpen(true);
     setActiveIndex(0);
   };
@@ -149,6 +150,9 @@ export function Combobox<T extends ComboboxOption>({
                   select(item);
                 }}
                 onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => {
+                  if (!isOpen) open();
+                }}
               >
                 <span>{item.name}</span>
                 {getMeta && (

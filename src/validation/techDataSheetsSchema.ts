@@ -22,7 +22,10 @@ const productItemSchema = Yup.object({
 });
 
 export const validationDataSheetSchema = Yup.object().shape({
-  name: Yup.string().trim().required("Campo obrigatório"),
+  name: Yup.string()
+    .trim()
+    .required("Campo obrigatório")
+    .max(40, "A ficha técnica deve ter no máximo 40 caracteres"),
   yield: Yup.number()
     .transform(emptyStringToUndefined)
     .typeError("Digite um número válido")

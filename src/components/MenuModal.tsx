@@ -10,19 +10,16 @@ import type {
 // ------------- Import components/hooks/utils -------------
 import { Modal } from "./Modal";
 import { Combobox } from "./Combobox";
-import { useMenuItemsWithDataSheet } from "../hooks/useMenuItemsWithDataSheet";
 import { formatNumber } from "../utils/formatNumber";
+import { useAllTechDataSheet } from "../hooks/useAllTechDataSheet";
+import { useMenuItem } from "../hooks/useMenuItem";
 // ------------- Import formik -------------
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
 import { validationMenuSchema } from "../validation/menusSchema";
 //------------- Import constants -------------
 import { weekDayOptions } from "../constants/weekDayOptions";
 // ------------- Import api -------------
-import {
-  createCompleteMenu,
-  updateMenu,
-  updateMenuItems,
-} from "../api/menuApi";
+import { createCompleteMenu, updateCompleteMenu } from "../api/menuApi";
 
 export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
   // ------------- State -------------
@@ -30,9 +27,8 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
 
   // ------------- Get tech data sheet with items -------------
 
-  const { response, techDataSheets, menuItems } = useMenuItemsWithDataSheet(
-    menu?.id,
-  );
+  const { response: menuItems } = useMenuItem(menu?.id);
+  const { response: techDataSheets } = useAllTechDataSheet();
   const [isBusy, setIsBusy] = useState(false);
 
   // ------------- Initial values -------------
@@ -40,33 +36,31 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
   const initialValues = useMemo<MenuFormValues>(() => {
     return mode === "create"
       ? {
-          companyId: "1",
           name: "",
           weekDay: "",
           techDataSheetsForm: [
             {
-              techDataSheetsId: "",
-              id: undefined,
+              techDataSheetId: "",
+
               portionsPredicted: "",
               rowKey: crypto.randomUUID(),
             },
           ],
         }
       : {
-          companyId: menu.companyId,
           name: menu.name,
           weekDay: menu.weekDay,
           techDataSheetsForm:
-            response.status === "success"
-              ? response.data.map((m) => ({
-                  techDataSheetsId: m.techDataSheetsId,
-                  id: m.id,
+            menuItems.status === "success"
+              ? menuItems.data.map((m) => ({
+                  techDataSheetId: m.techDataSheetId,
+
                   portionsPredicted: m.portionsPredicted,
                   rowKey: crypto.randomUUID(),
                 }))
               : [],
         };
-  }, [response, mode, menu]);
+  }, [menuItems, mode, menu]);
 
   // ------------- Handle submit -------------
   const handleSubmit = async (values: MenuFormValues) => {
@@ -88,7 +82,7 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
         const newMenu: NewMenu = {
           ...data,
           menuItems: techDataSheetsForm.map((item) => ({
-            techDataSheetsId: item.techDataSheetsId,
+            techDataSheetId: item.techDataSheetId,
             portionsPredicted: Number(item.portionsPredicted),
           })),
         };
@@ -101,9 +95,7 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
           ...data,
           id: menu.id,
           menuItems: techDataSheetsForm.map((item) => ({
-            id: item.id,
-            menuId: menu.id,
-            techDataSheetsId: item.techDataSheetsId,
+            techDataSheetId: item.techDataSheetId,
             portionsPredicted: Number(item.portionsPredicted),
           })),
         };
@@ -112,18 +104,21 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
           setIsBusy(false);
           return;
         }
-        const updatedMenu = await updateMenu(editedMenu);
-        await updateMenuItems(editedMenu.menuItems, menuItems.data);
+        const updatedMenu = await updateCompleteMenu(editedMenu);
         onSaved(updatedMenu);
       }
       onClose();
     } catch (error) {
       console.error(error);
-      setSubmitError(
-        mode === "create"
-          ? "Não foi possível criar o cardápio"
-          : "Não foi possível salvar o cardápio",
-      );
+      if (error instanceof Error) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError(
+          mode === "create"
+            ? "Não foi possível criar o cardápio"
+            : "Não foi possível salvar o cardápio",
+        );
+      }
     } finally {
       setIsBusy(false);
     }
@@ -144,13 +139,13 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
           {submitError}
         </p>
       )}
-      {response.status === "loading" ? (
+      {menuItems.status === "loading" || techDataSheets.status === "loading" ? (
         <p role="status" className="status-text">
           Carregando preparos do cardápio...
         </p>
-      ) : response.status === "error" ? (
+      ) : menuItems.status === "error" || techDataSheets.status === "error" ? (
         <p role="alert" className="alert alert--error">
-          {response.error}
+          Não foi possível carregar os preparos do cardápio.
         </p>
       ) : (
         <Formik
@@ -217,16 +212,16 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
                         {values.techDataSheetsForm.map((item, index) => {
                           const selectedDataSheet = techDataSheets.data.find(
                             (dataSheet) =>
-                              dataSheet.id === item.techDataSheetsId,
+                              dataSheet.id === item.techDataSheetId,
                           );
 
                           const usedIds = values.techDataSheetsForm.map(
-                            (row) => row.techDataSheetsId,
+                            (row) => row.techDataSheetId,
                           );
 
                           const availableDataSheet = techDataSheets.data.filter(
                             (dataSheet) =>
-                              dataSheet.id === item.techDataSheetsId ||
+                              dataSheet.id === item.techDataSheetId ||
                               !usedIds.includes(dataSheet.id),
                           );
 
@@ -234,7 +229,7 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
                             <li key={item.rowKey} className="item-row">
                               <div className="field">
                                 <label
-                                  htmlFor={`techDataSheetsForm.${index}.techDataSheetsId`}
+                                  htmlFor={`techDataSheetsForm.${index}.techDataSheetId`}
                                   className="label"
                                 >
                                   Preparo
@@ -244,18 +239,18 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
                                 </label>
 
                                 <Combobox
-                                  id={`techDataSheetsForm.${index}.techDataSheetsId`}
+                                  id={`techDataSheetsForm.${index}.techDataSheetId`}
                                   options={availableDataSheet}
-                                  value={item.techDataSheetsId}
-                                  onChange={(techDataSheetsId) =>
+                                  value={item.techDataSheetId}
+                                  onChange={(techDataSheetId) =>
                                     setFieldValue(
-                                      `techDataSheetsForm.${index}.techDataSheetsId`,
-                                      techDataSheetsId,
+                                      `techDataSheetsForm.${index}.techDataSheetId`,
+                                      techDataSheetId,
                                     )
                                   }
                                   onBlur={() =>
                                     setFieldTouched(
-                                      `techDataSheetsForm.${index}.techDataSheetsId`,
+                                      `techDataSheetsForm.${index}.techDataSheetId`,
                                       true,
                                     )
                                   }
@@ -272,7 +267,7 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
                                   emptyMessage="Nenhum preparo encontrado"
                                 />
                                 <ErrorMessage
-                                  name={`techDataSheetsForm.${index}.techDataSheetsId`}
+                                  name={`techDataSheetsForm.${index}.techDataSheetId`}
                                   component="p"
                                   className="field-error"
                                 />
@@ -325,8 +320,8 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
                         disabled={isSubmitting}
                         onClick={() =>
                           push({
-                            techDataSheetsId: "",
-                            id: undefined,
+                            techDataSheetId: "",
+
                             portionsPredicted: "",
                             rowKey: crypto.randomUUID(),
                           })

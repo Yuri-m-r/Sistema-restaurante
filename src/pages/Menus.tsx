@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 //------------- Import types -------------
 import type { Menu, MenuModalState } from "../types/menuType";
 // ------------- Import api -------------
-import { searchMenus, deleteMenu, deleteMenuItems } from "../api/menuApi";
+import { searchMenus, deleteMenu } from "../api/menuApi";
 //------------- Import components -------------
 import { MenuModal } from "../components/MenuModal";
 import { MenuViewModal } from "../components/MenuViewModal";
@@ -27,7 +27,7 @@ export const Menus = () => {
     return searchMenus(debouncedSearch);
   }, [debouncedSearch]);
 
-  const { response, setResponse, isFetching } = useFetch({
+  const { response, setResponse, isFetching, refetch } = useFetch({
     fetcher: fetchMenus,
     errorMessage: "Erro ao buscar cardápios",
     keepPreviousData: true,
@@ -51,7 +51,6 @@ export const Menus = () => {
     setDeletingId(id);
 
     try {
-      await deleteMenuItems(id);
       await deleteMenu(id);
       setResponse((prev) => {
         if (prev.status === "success") {
@@ -67,6 +66,7 @@ export const Menus = () => {
       setDeleteError("Erro ao excluir o cardápio");
     } finally {
       setDeletingId(null);
+      clearSearch();
     }
   };
 
@@ -83,6 +83,7 @@ export const Menus = () => {
       return prev;
     });
     clearSearch();
+    refetch();
   };
 
   // ------------- Handle update menu -------------
@@ -98,15 +99,19 @@ export const Menus = () => {
       }
       return prev;
     });
+    clearSearch();
+    refetch();
   };
 
   // ------------- Show status messages -------------
   const getStatusMessage = () => {
-    if (isFetching) return "Buscando...";
+    if (isFetching || response.status === "loading") return "Buscando...";
     if (response.status === "success" && response.data.length > 0)
       return `Total de cardápios encontrados: ${response.data.length}`;
     return null;
   };
+
+  const statusMessage = getStatusMessage();
 
   // ------------- Render-------------
   return (
@@ -121,6 +126,7 @@ export const Menus = () => {
         <button
           type="button"
           className="btn btn--primary"
+          disabled={response.status !== "success" || isFetching}
           onClick={() =>
             setModal({
               mode: "create",
@@ -145,9 +151,11 @@ export const Menus = () => {
       </div>
       {/* -------------- Status messages -------------- */}
 
-      <p role="status" className="status-text">
-        {getStatusMessage()}
-      </p>
+      {statusMessage && (
+        <p role="status" className="status-text">
+          {statusMessage}
+        </p>
+      )}
 
       {response.status === "error" && (
         <p role="alert" className="alert alert--error">

@@ -1,12 +1,7 @@
 // ------------- Import react -------------
 import { useState, useCallback } from "react";
 //------------- Import api -------------
-import {
-  searchDataSheets,
-  deleteTechDataSheet,
-  deleteDataSheetItems,
-  isTechDataSheetInUse,
-} from "../api/techDataSheetApi";
+import { searchDataSheets, deleteTechDataSheet } from "../api/techDataSheetApi";
 // ------------- Import types -------------
 import type {
   TechDataSheet,
@@ -40,7 +35,7 @@ export const TechDataSheets = () => {
     return searchDataSheets(debouncedSearch);
   }, [debouncedSearch]);
 
-  const { response, setResponse, isFetching } = useFetch({
+  const { response, setResponse, isFetching, refetch } = useFetch({
     fetcher: fetchTechDataSheets,
     errorMessage: "Erro ao buscar fichas técnicas",
     keepPreviousData: true,
@@ -61,15 +56,6 @@ export const TechDataSheets = () => {
     setDeletingId(id);
 
     try {
-      const usedDataSheets = await isTechDataSheetInUse(id);
-
-      if (usedDataSheets) {
-        throw new InUseError(
-          "A ficha técnica está sendo usada em um cardápio e não pode ser excluída.",
-        );
-      }
-
-      await deleteDataSheetItems(id);
       await deleteTechDataSheet(id);
 
       setResponse((prev) => {
@@ -90,6 +76,7 @@ export const TechDataSheets = () => {
       }
     } finally {
       setDeletingId(null);
+      clearSearch();
     }
   };
 
@@ -105,6 +92,7 @@ export const TechDataSheets = () => {
       return prev;
     });
     clearSearch();
+    refetch();
   };
 
   // ------------- Handle updated tech data sheets -------------
@@ -120,15 +108,24 @@ export const TechDataSheets = () => {
       }
       return prev;
     });
+    clearSearch();
+    refetch();
   };
 
   // ------------- Show status messages -------------
   const getStatusMessage = () => {
-    if (response.status === "loading" || isFetching) return "Buscando...";
+    if (
+      response.status === "loading" ||
+      isFetching ||
+      productsResponse.status === "loading"
+    )
+      return "Buscando...";
     if (response.status === "success" && response.data.length > 0)
       return `Total de fichas técnicas encontradas: ${response.data.length}`;
     return null;
   };
+
+  const statusMessage = getStatusMessage();
 
   // ------------- Render-------------
   return (
@@ -143,7 +140,11 @@ export const TechDataSheets = () => {
         <button
           type="button"
           className="btn btn--primary"
-          disabled={productsResponse.status !== "success"}
+          disabled={
+            response.status !== "success" ||
+            isFetching ||
+            productsResponse.status !== "success"
+          }
           onClick={() =>
             setModal({
               mode: "create",
@@ -169,17 +170,16 @@ export const TechDataSheets = () => {
       </div>
 
       {/* -------------- Status messages -------------- */}
-      <p role="status" className="status-text">
-        {getStatusMessage()}
-      </p>
+      {statusMessage && (
+        <p role="status" className="status-text">
+          {statusMessage}
+        </p>
+      )}
 
       {response.status === "error" && (
         <p role="alert" className="alert alert--error">
           {response.error}
         </p>
-      )}
-      {productsResponse.status === "loading" && (
-        <p className="status-text">Carregando produtos...</p>
       )}
       {productsResponse.status === "error" && (
         <p role="alert" className="alert alert--error">
@@ -265,12 +265,11 @@ export const TechDataSheets = () => {
       )}
 
       {/* -------------- View tech data sheets -------------- */}
-      {modal.mode === "view" && productsResponse.status === "success" && (
+      {modal.mode === "view" && (
         <TechDataSheetViewModal
           key={modal.dataSheet.id}
           onClose={() => setModal({ mode: "closed" })}
           dataSheet={modal.dataSheet}
-          products={productsResponse.data}
         />
       )}
       {/* -------------- Create tech data sheets -------------- */}

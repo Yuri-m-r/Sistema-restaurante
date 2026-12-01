@@ -26,7 +26,7 @@
 }
 
 @layer components {
-  /* ---------- Layout geral ---------- */
+  /* ---------- General layout ---------- */
   .app-shell {
     @apply flex min-h-screen flex-col;
   }
@@ -35,7 +35,7 @@
     @apply mx-auto w-full max-w-6xl flex-1 px-4 py-8;
   }
 
-  /* ---------- Navegação interna (NavPages) ---------- */
+  /* ---------- Internal navigation (NavPages) ---------- */
   .app-header {
     @apply sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur-sm;
   }
@@ -89,7 +89,7 @@
     @apply text-orange-600;
   }
 
-  /* ---------- Páginas (cabeçalho, status, alertas) ---------- */
+  /* ---------- Pages (header, status, alerts) ---------- */
   .page {
     @apply flex flex-col gap-6;
   }
@@ -139,7 +139,6 @@
     @apply mb-2 flex flex-wrap items-start justify-between gap-3;
   }
 
-  /* Agrupa título + badge de unidade (usado em Products) */
   .card__title-group {
     @apply flex min-w-0 items-center gap-2;
   }
@@ -172,7 +171,7 @@
     @apply bg-orange-50 text-orange-700;
   }
 
-  /* ---------- Botões ---------- */
+  /* ---------- Buttons ---------- */
   .btn {
     @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
@@ -197,7 +196,7 @@
     @apply text-orange-700 enabled:hover:bg-orange-50;
   }
 
-  /* ---------- Formulários ---------- */
+  /* ---------- Forms ---------- */
   .form {
     @apply flex flex-col gap-4;
   }
@@ -233,7 +232,7 @@
     @apply text-xs font-medium text-red-600;
   }
 
-  /* ---------- Seções e listas dentro dos modais ---------- */
+  /* ---------- Sections and lists within modals ---------- */
   .section {
     @apply flex flex-col gap-3 mt-3;
   }
@@ -262,7 +261,7 @@
     @apply whitespace-pre-line text-sm leading-relaxed text-slate-700;
   }
 
-  /* ---------- Resumo da ficha técnica ---------- */
+  /* ---------- Tech data sheet summary ---------- */
   .summary {
     @apply grid grid-cols-2 gap-4 rounded-lg bg-slate-50 p-4;
   }
@@ -275,7 +274,7 @@
     @apply mt-1 text-lg font-bold text-slate-900;
   }
 
-  /* ---------- Tabela ---------- */
+  /* ---------- Table ---------- */
   .table-wrapper {
     @apply overflow-x-auto rounded-lg border border-slate-200;
   }
@@ -358,7 +357,7 @@
     @apply px-3 py-2 text-sm text-slate-500;
   }
 
-  /* ---------- Títulos de impressão ---------- */
+  /* ---------- Print titles ---------- */
   .print-title {
     @apply mb-4 text-2xl font-bold text-slate-900;
   }
@@ -385,6 +384,7 @@
   }
 }
 
+ /* ---------- Print to PDF ---------- */
 @media print {
   @page {
     size: A4;

@@ -12,7 +12,9 @@ export type Product = {
 };
 
 // ---------- Forms types ----------
-export type NewProduct = Omit<Product, "id">;
+export type NewProduct = Omit<Product, "id" | "companyId">;
+
+export type EditedProduct = NewProduct & Pick<Product, "id">;
 
 export type ProductFormValues = Omit<
   NewProduct,

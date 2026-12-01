@@ -1,11 +1,7 @@
 // ------------- Import react -------------
 import { useState, useCallback } from "react";
 // ------------- Import api -------------
-import {
-  deleteProduct,
-  isProductInUse,
-  searchProducts,
-} from "../api/productApi";
+import { deleteProduct, searchProducts } from "../api/productApi";
 // ------------- Import types -------------
 import type { Product, ProductModalState } from "../types/productType";
 // ------------- Import components -------------
@@ -31,7 +27,7 @@ export const Products = () => {
     return searchProducts(debouncedSearch);
   }, [debouncedSearch]);
 
-  const { response, setResponse, isFetching } = useFetch({
+  const { response, setResponse, isFetching, refetch } = useFetch({
     fetcher: fetchProducts,
     errorMessage: "Erro ao buscar produtos",
     keepPreviousData: true,
@@ -54,14 +50,6 @@ export const Products = () => {
     setDeletingId(id);
 
     try {
-      const usedProduct = await isProductInUse(id);
-
-      if (usedProduct) {
-        throw new InUseError(
-          "O produto está sendo usado por uma ficha técnica e não pode ser excluído",
-        );
-      }
-
       await deleteProduct(id);
       setResponse((prev) => {
         if (prev.status === "success") {
@@ -80,17 +68,20 @@ export const Products = () => {
         setDeleteError("Erro ao excluir produto");
       }
     } finally {
+      clearSearch();
       setDeletingId(null);
     }
   };
 
   // ------------- Show status messages -------------
   const getStatusMessage = () => {
-    if (isFetching) return "Buscando...";
+    if (response.status === "loading" || isFetching) return "Buscando...";
     if (response.status === "success" && response.data.length > 0)
       return `Total de produtos encontrados: ${response.data.length}`;
     return null;
   };
+
+  const statusMessage = getStatusMessage();
 
   // ------------- Handle created product -------------
   const handleProductCreated = (newProduct: Product) => {
@@ -104,6 +95,7 @@ export const Products = () => {
       return prev;
     });
     clearSearch();
+    refetch();
   };
 
   // ------------- Handle updated products -------------
@@ -119,6 +111,8 @@ export const Products = () => {
       }
       return prev;
     });
+    clearSearch();
+    refetch();
   };
 
   // ------------- Render -------------
@@ -134,6 +128,7 @@ export const Products = () => {
         <button
           type="button"
           className="btn btn--primary"
+          disabled={response.status !== "success" || isFetching}
           onClick={() => setModal({ mode: "create" })}
         >
           Cadastrar novo produto
@@ -159,9 +154,11 @@ export const Products = () => {
 
       {/* -------------- Status messages -------------- */}
 
-      <p role="status" className="status-text">
-        {getStatusMessage()}
-      </p>
+      {statusMessage && (
+        <p role="status" className="status-text">
+          {statusMessage}
+        </p>
+      )}
 
       {response.status === "error" && (
         <p role="alert" className="alert alert--error">

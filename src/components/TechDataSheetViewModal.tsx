@@ -1,43 +1,33 @@
 // ------------- Import types -------------
-import type {
-  TechDataSheetViewModalProps,
-  TechDataSheetItemWithProduct,
-} from "../types/techDataSheetType";
+import type { TechDataSheetViewModalProps } from "../types/techDataSheetType";
+
 // ------------- Import hooks/components/utils -------------
 import { useTechDataSheetItem } from "../hooks/useTechDataSheetItem";
 import { TechDataSheetDetails } from "./TechDataSheetDetails";
 import { Modal } from "./Modal";
-//------------- Import utils -------------
 import { handlePrint } from "../utils/handlePrint";
 
 export const TechDataSheetViewModal = ({
   onClose,
   dataSheet,
-  products,
 }: TechDataSheetViewModalProps) => {
-  // ------------- Get tech data sheet items  -------------
+  // ------------- Get tech data sheet items -------------
   const { response } = useTechDataSheetItem(dataSheet.id);
-  // ------------- Create items with product details -------------
-  const itemsDetails: TechDataSheetItemWithProduct[] =
-    response.status === "success"
-      ? response.data.flatMap((itemDetail) => {
-          const product = products.find(
-            (element) => element.id === itemDetail.productId,
-          );
 
-          return product ? [{ ...itemDetail, product }] : [];
-        })
+  // ------------- Combine data -------------
+  const techDataSheetsWithItems =
+    response.status === "success"
+      ? [
+          {
+            techDataSheet: dataSheet,
+            itemsDetails: response.data,
+          },
+        ]
       : [];
 
-  const techDataSheetsWithItems = [
-    {
-      techDataSheet: dataSheet,
-      itemsDetails,
-    },
-  ];
   // ------------- Render -------------
   return (
-    <Modal title={"Ficha técnica"} onClose={onClose} size="lg">
+    <Modal title="Ficha técnica" onClose={onClose} size="lg">
       {response.status === "loading" && (
         <p role="status" className="status-text">
           Carregando ficha técnica...

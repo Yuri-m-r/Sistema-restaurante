@@ -44,7 +44,7 @@ export const TechDataSheetDetails = ({
               <div>
                 <dt className="summary__label">Data de criação</dt>
                 <dd className="summary__value">
-                  {new Date(techDataSheet.creationDate).toLocaleDateString(
+                  {new Date(techDataSheet.createdAt).toLocaleDateString(
                     "pt-BR",
                   )}
                 </dd>

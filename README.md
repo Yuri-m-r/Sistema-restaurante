@@ -1,219 +1,165 @@
 # Sistema Restaurante
 
-Aplicação web para gerenciamento de restaurante: cadastro de produtos (insumos), criação de fichas técnicas com cálculo automático de custo, montagem de cardápios a partir das fichas técnicas e geração automática da requisição de insumos. Desenvolvida com React, TypeScript, Tailwind CSS, Axios e JSON Server.
+Aplicação web multiempresa para gestão de cozinha: cadastro de produtos (insumos), fichas técnicas com custo calculado, cardápios montados a partir das fichas e requisição de insumos gerada automaticamente.
 
 > Projeto de estudo e portfólio, construído de forma incremental.
 
-## 🚀 Tecnologias
+**Demo:** _adicione aqui o link do GitHub Pages_
 
-- [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
-- [Vite](https://vitejs.dev/)
-- [Tailwind CSS](https://tailwindcss.com/)
-- [React Router](https://reactrouter.com/) – rotas e layout com `Outlet`
-- [Axios](https://axios-http.com/) – instância com `baseURL` configurada por variável de ambiente
-- [Formik](https://formik.org/) + [Yup](https://github.com/jquense/yup) – formulários e validação
-- [JSON Server](https://github.com/typicode/json-server) – API fake para persistência
-- [Vitest](https://vitest.dev/) – testes automatizados
+## Tecnologias
 
-## ✨ Funcionalidades
+- [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) + [Vite](https://vitejs.dev/)
+- [Tailwind CSS](https://tailwindcss.com/) (classes semânticas centralizadas em `src/index.css`)
+- [React Router](https://reactrouter.com/): rotas protegidas por perfil
+- [Formik](https://formik.org/) + [Yup](https://github.com/jquense/yup): formulários e validação
+- [Supabase](https://supabase.com/): Auth, PostgreSQL, RLS e funções RPC
+- [Vitest](https://vitest.dev/): testes automatizados
+- GitHub Actions + GitHub Pages: deploy
+
+## Funcionalidades
+
+### Autenticação e empresa
+
+- Cadastro, login e logout com e-mail e senha (Supabase Auth)
+- **Modelo multiempresa:** cada usuário pertence a uma única empresa
+- Primeiro acesso: criar uma empresa (vira `owner`) ou entrar por **código de convite** (vira `admin`)
+- Cadastro da empresa com CNPJ mascarado; a validação definitiva (formato e dígitos verificadores, incluindo CNPJ alfanumérico) é feita no banco
+- Página do proprietário com os dados da empresa e gerenciamento de convites (gerar, copiar, cancelar; validade de 7 dias, uso único)
+- Rotas protegidas por estado: visitante, sem empresa, membro e proprietário
 
 ### Produtos
 
-- Listagem em cards, com nome, unidade, categoria e custo formatado em reais
-- Busca por nome ou categoria com debounce (300 ms)
-- Cadastro e edição em modal, com validação
-- Exclusão com confirmação
-- Bloqueio da exclusão de produtos que estão sendo usados em uma ficha técnica
-- Estados de carregando, erro e lista vazia
-- Contagem de produtos encontrados
+- Listagem, busca por nome ou categoria, cadastro, edição e exclusão
+- Bloqueio da exclusão de produto usado em ficha técnica
 
 ### Fichas técnicas
 
-- Listagem em cards, com busca por nome ou categoria
-- Cadastro e edição em modal, com lista dinâmica de insumos (adicionar e remover)
-- Seleção de insumos com campo de busca (autocomplete), sem permitir o mesmo insumo duas vezes na ficha
-- Campos: nome, rendimento, unidade de rendimento, categoria, tempo de preparo e modo de preparo
-- Datas de criação e de última revisão geradas automaticamente
-- Visualização com tabela de insumos, custo por item e **custo total calculado**
-- Impressão da ficha técnica (salvar como PDF)
-- Exclusão da ficha junto com seus itens
-- Bloqueio da exclusão de fichas que estão sendo usadas em um cardápio
-- Estados de carregando, erro e lista vazia
+- Insumos dinâmicos com busca (combobox acessível), sem repetir o mesmo insumo
+- Custo total calculado, datas de criação e de revisão automáticas (trigger)
+- Impressão para PDF
+- Bloqueio da exclusão de ficha usada em cardápio
 
-### Cardápios
+### Cardápios e requisição
 
-- Listagem em cards, com busca por nome ou dia da semana
-- Cadastro e edição em modal: nome, dia da semana e lista de preparos (fichas técnicas) com a quantidade de receitas previstas
-- Visualização do cardápio com rendimento por preparo e rendimento total
-- Visualização das fichas técnicas de todos os preparos do cardápio
-- **Requisição de insumos gerada automaticamente**: soma a quantidade de cada insumo de todas as fichas, multiplicada pelas receitas previstas, agrupando insumos repetidos
-- Impressão do cardápio, das fichas técnicas e da requisição (salvar como PDF), com estilos próprios para impressão
-- Estados de carregando, erro e lista vazia
+- Cardápio por dia da semana, com fichas técnicas e receitas previstas
+- **Requisição de insumos automática:** soma os insumos de todas as fichas, multiplicados pelas receitas previstas, agrupando repetidos
+- Impressão do cardápio, das fichas e da requisição
 
-### Interface e boas práticas
+## Arquitetura e segurança
 
-- Estilização com Tailwind CSS usando classes semânticas centralizadas em `src/index.css` (`@layer components` com `@apply`)
-- Componente `Modal` reutilizável, com:
-  - fechamento por `Esc` (desabilitado enquanto uma requisição está em andamento)
-  - bloqueio de scroll da página
-  - retorno do foco ao elemento que abriu o modal
-  - atributos de acessibilidade (`role="dialog"`, `aria-modal`, `aria-labelledby`)
-- Componente `Combobox` reutilizável, com navegação por teclado e atributos ARIA
-- Navegação com destaque da página atual e página 404
-- Layout responsivo
-- Termo de busca guardado na URL (`?search=`), com debounce
-- Hook `useFetch` genérico: respostas atrasadas são ignoradas por *cleanup* de `useEffect`, evitando que uma resposta antiga sobrescreva a tela
-- Estado de requisição tipado como união discriminada (`loading` | `success` | `error`)
-- Tipos dos campos fixos (unidades, categorias, dias da semana) derivados das constantes com `as const`
-- Rollback manual quando a criação de uma ficha ou de um cardápio falha no meio do processo
-- Números, moedas e datas formatados no padrão brasileiro (`pt-BR`)
+- **Isolamento por empresa com RLS:** cada tabela tem policies que filtram pela empresa do usuário autenticado (`private.current_company_id()`). O front não envia nem filtra `company_id`.
+- **`company_id` resolvido no banco:** colunas com `DEFAULT private.current_company_id()` e RPCs que não recebem o id da empresa.
+- **Chaves estrangeiras compostas** (`company_id` + `id`) impedem que registros de uma empresa referenciem os de outra.
+- **Operações atômicas via RPC** (`create/update_complete_tech_data_sheet`, `create/update_complete_menu`): cabeçalho e itens são gravados na mesma transação.
+- **RPCs `SECURITY DEFINER`** para criar empresa e gerenciar convites, usando `auth.uid()`, com `search_path` fixo, `REVOKE`/`GRANT` explícitos e códigos de erro próprios (`ZC001`–`ZC009`) lidos no front por `error.code`.
+- **Chave `anon` no front é pública por natureza:** a proteção dos dados vem da RLS. Nunca use a `service_role` no front.
+- Estado de autenticação tipado como união discriminada (`loading`, `unauthenticated`, `no-company`, `authenticated`, `error`).
 
-## 🧪 Testes
-
-Os testes automatizados usam o [Vitest](https://vitest.dev/) e cobrem as funções utilitárias, que concentram a lógica do sistema:
-
-| Função | O que é testado |
-|---|---|
-| `calcTotalCost` | Custo total de uma ficha técnica |
-| `groupRequestProducts` | Cálculo e agrupamento dos insumos da requisição |
-| `formatCurrency` / `formatNumber` | Formatação em reais e números no padrão brasileiro |
-| `normalizeSearch` | Busca sem diferenciar acentos e maiúsculas |
-
-Para executar:
+## Testes
 
 ```bash
 npm test
 ```
 
-## 📋 Pré-requisitos
+Os testes do Vitest cobrem as funções utilitárias: `calcTotalCost`, `groupRequestProducts`, `formatCurrency`, `formatNumber`, `formatCnpj`, `normalizeSearch`, `toCamelCase` e `getRedirectPath`.
 
-- [Node.js](https://nodejs.org/)
-- npm
+O isolamento entre empresas e as permissões do banco são verificados por um script SQL em `supabase/tests/rls_isolation_test.sql`, executado no SQL Editor do Supabase.
 
-## 🔧 Instalação
+## Como executar
 
-Clone o repositório:
+### Pré-requisitos
+
+- Node.js e npm
+- Um projeto no [Supabase](https://supabase.com/)
+
+### 1. Instalar
 
 ```bash
 git clone URL_DO_REPOSITORIO
-```
-
-Entre na pasta do projeto:
-
-```bash
-cd Sistema-de-Cardapios
-```
-
-Instale as dependências:
-
-```bash
+cd NOME_DA_PASTA
 npm install
 ```
 
-## ⚙️ Configuração
+### 2. Banco de dados
 
-Crie um arquivo `.env` na raiz do projeto:
+1. Aplique as migrations de `supabase/migrations/` em ordem de nome (pela CLI do Supabase ou colando no SQL Editor).
+2. Em **Authentication**, mantenha o login por e-mail e desative a confirmação de e-mail (o fluxo atual não a usa).
+3. Opcional: rode `supabase/tests/rls_isolation_test.sql` no SQL Editor para validar as policies.
+
+### 3. Variáveis de ambiente
+
+Copie `.env.example` para `.env` e preencha com os dados de *Project Settings → API*:
 
 ```env
-VITE_API_URL=http://localhost:3000
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
 ```
 
-O projeto também possui um arquivo `.env.example` como referência.
+### 4. Rodar
 
-## 🗄️ Banco de dados
+```bash
+npm run dev
+```
 
-O projeto usa o JSON Server como API. O arquivo `db.json` está incluído no repositório para que o projeto funcione logo após o clone.
+### Scripts
 
-Coleções principais:
-
-| Coleção | Descrição |
+| Comando | Descrição |
 |---|---|
-| `products` | Produtos/insumos, com unidade, categoria e custo |
-| `techDataSheets` | Fichas técnicas |
-| `itemDetails` | Itens (insumo + quantidade) de cada ficha técnica |
-| `menus` | Cardápios, com nome e dia da semana |
-| `menuItems` | Itens (ficha técnica + receitas previstas) de cada cardápio |
+| `npm run dev` | Servidor de desenvolvimento |
+| `npm run build` | Verificação de tipos e build de produção |
+| `npm run lint` | ESLint |
+| `npm test` | Testes (Vitest) |
 
-Inicie o servidor:
+## Deploy
 
-```bash
-npm run server
-```
+O workflow `.github/workflows/deploy.yml` publica no GitHub Pages a cada push na `main`. Configure em *Settings → Secrets and variables → Actions* os secrets `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, e em *Settings → Pages* a fonte **GitHub Actions**.
 
-A API estará disponível em:
-
-```text
-http://localhost:3000
-```
-
-## ▶️ Executando o projeto
-
-Em outro terminal:
-
-```bash
-npm run dev
-```
-
-O Vite exibirá no terminal o endereço para acessar a aplicação.
-
-## 🛠️ Scripts disponíveis
-
-```bash
-# Inicia o ambiente de desenvolvimento
-npm run dev
-
-# Inicia o JSON Server
-npm run server
-
-# Executa os testes (Vitest)
-npm test
-
-# Gera a build de produção
-npm run build
-```
-
-## 🗂️ Estrutura do projeto
+## Estrutura
 
 ```text
 src/
-├── api/          # Funções de acesso à API (Axios)
-├── components/   # Componentes reutilizáveis (Modal, Combobox, navegação, modais de cada módulo)
-├── constants/    # Listas fixas (unidades, categorias, dias da semana, links do menu)
+├── api/          # Chamadas ao Supabase (auth, empresa, produtos, fichas, cardápios)
+├── components/   # Modais, Modal, Combobox, navegação, ProtectedRoute
+├── constants/    # Unidades, categorias, dias da semana, links
+├── context/      # AuthContext e AuthProvider
 ├── errors/       # Erros personalizados (ex.: item em uso)
-├── hooks/        # Hooks customizados (useFetch, useDebounce, useSearchQuery...)
-├── layouts/      # Layout principal com navegação
-├── pages/        # Páginas (Home, Cardápios, Fichas técnicas, Produtos, 404)
+├── hooks/        # useAuth, useFetch, useDebounce, useSignOut...
+├── layouts/      # Layout principal
+├── pages/        # Login, SignUp, FirstAccess, Home, Products, TechDataSheets, Menus, OwnerPage, NotFound
 ├── types/        # Tipos TypeScript
-├── utils/        # Funções utilitárias (cálculo de custo, formatação, requisição)
-│   └── __tests__/  # Testes das funções utilitárias (Vitest)
-├── validation/   # Schemas de validação (Yup)
-├── App.tsx       # Rotas da aplicação
-├── index.css     # Estilos globais e classes semânticas (Tailwind)
-└── main.tsx      # Ponto de entrada da aplicação
+├── utils/        # Funções utilitárias (com testes)
+├── validation/   # Schemas Yup
+├── App.tsx       # Rotas
+└── main.tsx
+supabase/
+├── migrations/   # Schema, RPCs, triggers, RLS
+└── tests/        # Testes SQL de isolamento
 ```
 
-## ⚠️ Limitações conhecidas
+## Limitações conhecidas
 
-- O JSON Server é uma API de simulação: não há autenticação, nem transações.
-- A edição de uma ficha técnica ou de um cardápio envia várias requisições em sequência (cabeçalho e itens). Se uma falhar no meio, os dados podem ficar parcialmente atualizados. Com um backend real, isso seria uma única operação atômica.
-- A verificação de "item em uso" antes de excluir é feita no front-end. Com um banco relacional, essa garantia virá de chaves estrangeiras.
-- Os dados da empresa estão fixos (`companyId: "1"`) enquanto o cadastro/login não é implementado.
-- Os testes cobrem apenas as funções utilitárias; componentes e chamadas à API ainda não têm testes.
+- **Sem confirmação de e-mail:** qualquer e-mail pode criar conta. Exige configurar SMTP no Supabase.
+- **Sem recuperação de senha.**
+- **Gestão de equipe incompleta:** o proprietário não consegue remover administradores nem transferir a propriedade da empresa.
+- **Convites por código digitado:** o código tem 10 caracteres hexadecimais e não há limite de tentativas de uso. Não há envio por e-mail.
+- **Dois perfis apenas:** `owner` e `admin`. Admin tem as mesmas permissões do proprietário nos dados da empresa, exceto convites e a página da empresa.
+- **Busca no front:** a listagem carrega todos os registros da empresa e filtra no navegador. Adequado para o volume esperado, mas não escala para milhares de itens (sem paginação).
+- **Exclusões simples:** produtos e fichas em uso são bloqueados por chave estrangeira; não há "arquivar" nem histórico de alterações de custo.
+- **Cobertura de testes:** os testes automatizados do front cobrem só funções utilitárias; componentes e chamadas à API ainda não têm testes.
+- **Categorias fixas:** produtos e fichas técnicas usam listas pré-definidas (categorias, unidades e dias da semana). O usuário só pode escolher entre elas e não consegue criar categorias próprias. Alterar a lista exige mudar o código e a migration do banco.
 
-## 🗺️ Próximos passos
+## Próximos passos
 
-- [x] Busca com autocomplete na seleção de insumos da ficha técnica
-- [x] Criação de cardápios a partir das fichas técnicas
-- [x] Requisição de insumos gerada automaticamente a partir do cardápio
-- [x] Testes automatizados das funções utilitárias
-- [ ] Migração da API para o Supabase (PostgreSQL)
-- [ ] Cadastro da empresa e login
+- [x] Migração do JSON Server para Supabase (PostgreSQL)
+- [x] Login, cadastro e primeiro acesso
+- [x] RLS definitiva e testes de isolamento
+- [ ] Confirmação de e-mail e recuperação de senha
+- [ ] Remoção de administradores e transferência de propriedade
+- [ ] Paginação e busca no servidor
+- [ ] Testes de componentes
 - [ ] Backend próprio em Node.js
+- [ ] Implementar cadastro de categorias
 
-## 📌 Status do projeto
-
-🚧 Em desenvolvimento.
-
-## 👨‍💻 Autor
+## Autor
 
 Yuri Rangel

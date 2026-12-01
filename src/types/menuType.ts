@@ -16,33 +16,28 @@ export type Menu = {
 export type MenuItems = {
   id: string;
   menuId: string;
-  techDataSheetsId: string;
+  techDataSheetId: string;
   portionsPredicted: number;
 };
 
 // ---------- Forms types ----------
 type TechDataSheetFormMenu = {
-  techDataSheetsId: string;
-  id: string | undefined;
+  techDataSheetId: string;
   portionsPredicted: number | "";
   rowKey: string;
 };
 
-export type MenuFormValues = Omit<Menu, "id" | "weekDay"> & {
+export type MenuFormValues = Omit<Menu, "id" | "weekDay" | "companyId"> & {
   weekDay: WeekDayOption | "";
   techDataSheetsForm: TechDataSheetFormMenu[];
 };
 
 // ---------- Send API types ----------
-export type NewMenu = Omit<Menu, "id"> & {
+export type NewMenu = Omit<Menu, "id" | "companyId"> & {
   menuItems: Omit<MenuItems, "id" | "menuId">[];
 };
 
-export type EditedMenu = Menu & {
-  menuItems: (Omit<MenuItems, "id"> & {
-    id?: string;
-  })[];
-};
+export type EditedMenu = NewMenu & Pick<Menu, "id">;
 // ---------- Props and modal state types ----------
 
 export type MenuViewModalProps = {

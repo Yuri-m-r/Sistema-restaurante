@@ -29,9 +29,8 @@ export const ProductModal = ({
   // ------------- Initial values -------------
   const initialValues: ProductFormValues =
     mode === "create"
-      ? { companyId: "1", name: "", unit: "", cost: "", category: "" }
+      ? { name: "", unit: "", cost: "", category: "" }
       : {
-          companyId: product.companyId,
           name: product.name,
           unit: product.unit,
           cost: product.cost,
@@ -69,11 +68,15 @@ export const ProductModal = ({
       onClose();
     } catch (error) {
       console.error(error);
-      setSubmitError(
-        mode === "create"
-          ? "Erro ao cadastrar produto"
-          : "Erro ao atualizar produto",
-      );
+      if (error instanceof Error) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError(
+          mode === "create"
+            ? "Erro ao cadastrar produto"
+            : "Erro ao atualizar produto",
+        );
+      }
     } finally {
       setIsBusy(false);
     }

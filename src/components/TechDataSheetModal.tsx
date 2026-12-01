@@ -16,8 +16,7 @@ import { techDataSheetCategoryOptions } from "../constants/techDataSheetCategory
 // ------------- Import api -------------
 import {
   createCompleteTechDataSheet,
-  updateDataSheet,
-  updateDataSheetItems,
+  updateCompleteTechDataSheet,
 } from "../api/techDataSheetApi";
 // ------------- Import components/hooks/utils -------------
 import { useTechDataSheetItem } from "../hooks/useTechDataSheetItem";
@@ -42,7 +41,6 @@ export const TechDataSheetModal = ({
   const initialValues = useMemo<TechDataSheetFormValues>(() => {
     return mode === "create"
       ? {
-          companyId: "1",
           name: "",
           yield: "",
           yieldUnit: "",
@@ -51,7 +49,6 @@ export const TechDataSheetModal = ({
           category: "",
           products: [
             {
-              id: undefined,
               productId: "",
               quantity: "",
               rowKey: crypto.randomUUID(),
@@ -59,7 +56,6 @@ export const TechDataSheetModal = ({
           ],
         }
       : {
-          companyId: dataSheet.companyId,
           name: dataSheet.name,
           yield: dataSheet.yield,
           yieldUnit: dataSheet.yieldUnit,
@@ -70,7 +66,6 @@ export const TechDataSheetModal = ({
           products:
             response.status === "success"
               ? response.data.map((item) => ({
-                  id: item.id,
                   productId: item.productId,
                   quantity: item.quantity,
                   rowKey: crypto.randomUUID(),
@@ -106,11 +101,9 @@ export const TechDataSheetModal = ({
     // ------------- Create tech data sheet -------------
     try {
       if (mode === "create") {
-        const now = new Date().toISOString();
         const newDataSheet: NewTechDataSheet = {
           ...data,
-          creationDate: now,
-          lastRevision: now,
+
           products: products.map((item) => ({
             productId: item.productId,
             quantity: Number(item.quantity),
@@ -132,30 +125,29 @@ export const TechDataSheetModal = ({
         const editedDataSheet: EditedTechDataSheet = {
           ...data,
           id: dataSheet.id,
-          creationDate: dataSheet.creationDate,
-          lastRevision: new Date().toISOString(),
 
           products: products.map((item) => ({
-            id: item.id,
             productId: item.productId,
             quantity: Number(item.quantity),
           })),
         };
 
-        const updated = await updateDataSheet(editedDataSheet);
-        await updateDataSheetItems(editedDataSheet, response.data);
+        const updated = await updateCompleteTechDataSheet(editedDataSheet);
         onSaved(updated);
       }
 
       onClose();
     } catch (error) {
       console.error(error);
-
-      setSubmitError(
-        mode === "create"
-          ? "Não foi possível criar a ficha técnica"
-          : "Não foi possível salvar a ficha técnica",
-      );
+      if (error instanceof Error) {
+        setSubmitError(error.message);
+      } else {
+        setSubmitError(
+          mode === "create"
+            ? "Não foi possível criar a ficha técnica"
+            : "Não foi possível salvar a ficha técnica",
+        );
+      }
     } finally {
       setIsBusy(false);
     }
@@ -419,7 +411,6 @@ export const TechDataSheetModal = ({
                           disabled={isSubmitting}
                           onClick={() =>
                             push({
-                              id: undefined,
                               productId: "",
                               quantity: "",
                               rowKey: crypto.randomUUID(),

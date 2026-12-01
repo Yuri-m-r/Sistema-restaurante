@@ -2,8 +2,8 @@ import * as Yup from "yup";
 import { weekDayOptions } from "../constants/weekDayOptions";
 import { emptyStringToUndefined } from "../utils/yupHelpers";
 
-const techDataSheetsForm = Yup.object().shape({
-  techDataSheetsId: Yup.string().required("Campo obrigatório"),
+const techDataSheetForm = Yup.object().shape({
+  techDataSheetId: Yup.string().required("Selecione uma ficha técnica"),
   portionsPredicted: Yup.number()
     .transform(emptyStringToUndefined)
     .typeError("Digite uma quantidade válida")
@@ -13,7 +13,10 @@ const techDataSheetsForm = Yup.object().shape({
 });
 
 export const validationMenuSchema = Yup.object().shape({
-  name: Yup.string().trim().required("Campo obrigatório"),
+  name: Yup.string()
+    .trim()
+    .required("Campo obrigatório")
+    .max(30, "O cardápio deve ter no máximo 30 caracteres"),
   weekDay: Yup.string()
     .oneOf(
       weekDayOptions.map((option) => option.value),
@@ -21,6 +24,6 @@ export const validationMenuSchema = Yup.object().shape({
     )
     .required("Selecione um dia"),
   techDataSheetsForm: Yup.array()
-    .of(techDataSheetsForm)
+    .of(techDataSheetForm)
     .min(1, "Adicione ao menos um preparo"),
 });

@@ -9,7 +9,7 @@ const makeItem = (
   cost: number,
 ): TechDataSheetItemWithProduct => ({
   id,
-  techDataSheetsId: "1",
+  techDataSheetId: "1",
   productId: id,
   quantity,
   product: {
@@ -18,7 +18,7 @@ const makeItem = (
     name: `Produto ${id}`,
     unit: "KG",
     cost,
-    category: "GRÃOS CEREAIS",
+    category: "GRÃOS E CEREAIS",
   },
 });
 

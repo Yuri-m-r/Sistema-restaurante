@@ -1,143 +1,133 @@
 // ------------- Import api -------------
-import { api } from "./api";
+import { supabase } from "./supabaseClient";
+// ------------- Import utils -------------
+import { toCamelCase } from "../utils/toCamelCase";
+import { InUseError } from "../errors/InUseError";
+import { weekDayOptions } from "../constants/weekDayOptions";
 // ------------- Import types -------------
 import type { EditedMenu, Menu, MenuItems, NewMenu } from "../types/menuType";
+import type { TechDataSheet } from "../types/techDataSheetType";
+import { normalizeSearch } from "../utils/normalizeSearch";
 
 // ------------- Get menus -------------
+export const searchMenus = async (search = "") => {
+  const term = normalizeSearch(search.trim());
 
-export const searchMenus = async (search: string = "") => {
-  const term = search.trim();
+  const { data, error } = await supabase
+    .from("menus")
+    .select("*")
+    .order("name");
 
-  const response = await api.get<Menu[]>("/menus", {
-    params: {
-      ...(term && {
-        _where: JSON.stringify({
-          or: [{ name: { contains: term } }, { weekDay: { contains: term } }],
-        }),
-      }),
-    },
-  });
-
-  return response.data;
-};
-
-export const getMenuItems = async (id: string) => {
-  const response = await api.get<MenuItems[]>("/menuItems", {
-    params: { menuId: id },
-  });
-
-  return response.data;
-};
-
-// ------------- Delete menus -------------
-export const deleteMenu = async (id: string) => {
-  const response = await api.delete<Menu>(`/menus/${id}`);
-  return response.data;
-};
-
-export const deleteMenuItems = async (id: string) => {
-  const data = await getMenuItems(id);
-
-  await Promise.all(data.map((item) => api.delete(`/menuItems/${item.id}`)));
-};
-
-// ------------- Create menu -------------
-const createMenu = async (menu: NewMenu) => {
-  const response = await api.post<Menu>("/menus", {
-    companyId: menu.companyId,
-    name: menu.name,
-    weekDay: menu.weekDay,
-  });
-  return response.data;
-};
-
-const createMenuItems = async (menu: NewMenu, createdMenu: Menu) => {
-  const results = await Promise.allSettled(
-    menu.menuItems.map((item) =>
-      api.post<MenuItems>("/menuItems", {
-        menuId: createdMenu.id,
-        techDataSheetsId: item.techDataSheetsId,
-        portionsPredicted: item.portionsPredicted,
-      }),
-    ),
-  );
-
-  const created = results
-    .filter((r) => r.status === "fulfilled")
-    .map((r) => r.value.data);
-
-  const failed = results.find((r) => r.status === "rejected");
-
-  if (failed) {
-    try {
-      await Promise.all(
-        created.map((item) => api.delete(`/menuItems/${item.id}`)),
-      );
-    } catch (rollbackError) {
-      console.error("Rollback dos itens falhou", rollbackError);
-    }
-    throw failed.reason;
+  if (error) {
+    throw error;
   }
 
-  return created;
-};
-export const createCompleteMenu = async (menu: NewMenu) => {
-  const createdMenu = await createMenu(menu);
+  const menus = (data ?? []).map((row) => toCamelCase<Menu>(row));
 
-  try {
-    await createMenuItems(menu, createdMenu);
-  } catch (error) {
-    try {
-      await deleteMenu(createdMenu.id);
-    } catch (rollbackError) {
-      console.error("Rollback do menu falhou", rollbackError);
+  if (!term) return menus;
+
+  // ------------- Filter by name or category -------------
+  return menus.filter((menu) => {
+    const categoryLabel =
+      weekDayOptions.find((option) => option.value === menu.weekDay)?.label ??
+      "";
+
+    return [menu.name, menu.weekDay, categoryLabel].some((text) =>
+      normalizeSearch(text).includes(term),
+    );
+  });
+};
+// ------------- Get menu items with tech data sheet -------------
+export const getMenuItems = async (id: string) => {
+  const { data, error } = await supabase
+    .from("menu_items")
+    .select(
+      `
+      *,
+      tech_data_sheet:tech_data_sheets(*)
+    `,
+    )
+    .eq("menu_id", id);
+
+  if (error) throw error;
+
+  return (data ?? []).map((item) => ({
+    ...toCamelCase<MenuItems>(item),
+    techDataSheet: toCamelCase<TechDataSheet>(item.tech_data_sheet),
+  }));
+};
+// ------------- Delete menus -------------
+export const deleteMenu = async (id: string) => {
+  const { data, error } = await supabase
+    .from("menus")
+    .delete()
+    .eq("id", id)
+    .select()
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error(
+      "Cardápio não encontrado ou você não tem permissão para excluí-lo.",
+    );
+  }
+
+  return toCamelCase<Menu>(data);
+};
+
+// ------------- Create complete menu -------------
+
+export const createCompleteMenu = async (menu: NewMenu) => {
+  const { data, error } = await supabase.rpc("create_complete_menu", {
+    p_name: menu.name,
+    p_week_day: menu.weekDay,
+    p_items: menu.menuItems.map((item) => ({
+      tech_data_sheet_id: item.techDataSheetId,
+      portions_predicted: item.portionsPredicted,
+    })),
+  });
+
+  if (error) {
+    if (error.code === "23505") {
+      throw new InUseError(
+        "Não é possível criar um cardápio com o mesmo nome.",
+      );
+    }
+
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error("A criação do cardápio não retornou dados.");
+  }
+
+  return toCamelCase<Menu>(data.menu);
+};
+// ------------- Update complete menu -------------
+export const updateCompleteMenu = async (menu: EditedMenu) => {
+  const { data, error } = await supabase.rpc("update_complete_menu", {
+    p_menu_id: menu.id,
+    p_name: menu.name,
+    p_week_day: menu.weekDay,
+    p_items: menu.menuItems.map((item) => ({
+      tech_data_sheet_id: item.techDataSheetId,
+      portions_predicted: item.portionsPredicted,
+    })),
+  });
+
+  if (error) {
+    if (error.code === "23505") {
+      throw new InUseError("Já existe um cadastro com este nome.");
     }
     throw error;
   }
 
-  return createdMenu;
-};
+  if (!data) {
+    throw new Error("A atualização do cardápio não retornou dados.");
+  }
 
-// ------------- Update menus -------------
-
-export const updateMenu = async (menu: EditedMenu) => {
-  const response = await api.put<Menu>(`/menus/${menu.id}`, {
-    companyId: menu.companyId,
-    name: menu.name,
-    weekDay: menu.weekDay,
-  });
-
-  return response.data;
-};
-
-export const updateMenuItems = async (
-  editedMenuItems: EditedMenu["menuItems"],
-  currentItems: MenuItems[],
-) => {
-  const removedItems = currentItems.filter(
-    (current) => !editedMenuItems.some((item) => current.id === item.id),
-  );
-
-  const response = await Promise.all(
-    editedMenuItems.map((item) => {
-      const body = {
-        menuId: item.menuId,
-        techDataSheetsId: item.techDataSheetsId,
-        portionsPredicted: item.portionsPredicted,
-      };
-
-      return item.id
-        ? api.put<MenuItems>(`/menuItems/${item.id}`, {
-            ...body,
-            id: item.id,
-          })
-        : api.post<MenuItems>("/menuItems", body);
-    }),
-  );
-
-  await Promise.all(
-    removedItems.map((item) => api.delete(`/menuItems/${item.id}`)),
-  );
-
-  return response.map((r) => r.data);
+  return toCamelCase<Menu>(data.menu);
 };

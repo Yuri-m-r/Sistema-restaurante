@@ -7,7 +7,10 @@ import {
 } from "../utils/yupHelpers";
 
 export const validationProductSchema = Yup.object().shape({
-  name: Yup.string().trim().required("Campo obrigatório"),
+  name: Yup.string()
+    .trim()
+    .required("Campo obrigatório")
+    .max(30, "O produto deve ter no máximo 30 caracteres"),
   unit: Yup.string()
     .oneOf(
       unitOptions.map((option) => option.value),
