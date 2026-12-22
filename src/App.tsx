@@ -1,16 +1,15 @@
 // ------------- Import router -------------
 import { Routes, Route, Navigate } from "react-router-dom";
-
-import { Home } from "./pages/Home";
-import { Menus } from "./pages/Menus";
-import { Products } from "./pages/Products";
-import { TechDataSheets } from "./pages/TechDataSheets";
+import { Home } from "./views/Home";
+import { Menus } from "./views/Menus";
+import { Products } from "./views/Products";
+import { TechDataSheets } from "./views/TechDataSheets";
 import { MainLayout } from "./layouts/MainLayout";
-import { NotFound } from "./pages/NotFound";
-import { Login } from "./pages/Login";
-import { SignUp } from "./pages/SignUp";
-import { FirstAccess } from "./pages/FirstAccess";
-import { OwnerPage } from "./pages/OwnerPage";
+import { NotFound } from "./views/NotFound";
+import { Login } from "./views/Login";
+import { SignUp } from "./views/SignUp";
+import { FirstAccess } from "./views/FirstAccess";
+import { OwnerPage } from "./views/OwnerPage";
 //------------- Import components -------------
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
