@@ -1,5 +1,6 @@
+"use client";
 // ------------- Import router -------------
-import { Navigate, Outlet } from "react-router-dom";
+import { redirect } from "next/navigation";
 //------------- Import types -------------
 import type {
   AuthState,
@@ -29,7 +30,7 @@ const hasAccess = (authState: AuthState, access: RouteAccess) => {
   }
 };
 
-export const ProtectedRoute = ({ access }: ProtectedRouteProps) => {
+export const ProtectedRoute = ({ access, children }: ProtectedRouteProps) => {
   // ------------- State -------------
   const { authState } = useAuth();
   const { handleSignOut, signOutError, isSigningOut } = useSignOut();
@@ -88,9 +89,9 @@ export const ProtectedRoute = ({ access }: ProtectedRouteProps) => {
 
   // -------------- Access allowed --------------
 
-  if (hasAccess(authState, access)) return <Outlet />;
+  if (hasAccess(authState, access)) return children;
 
   // -------------- Redirect --------------
 
-  return <Navigate to={getRedirectPath(authState) ?? "/login"} replace />;
+  redirect(getRedirectPath(authState) ?? "/login");
 };

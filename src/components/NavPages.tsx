@@ -1,16 +1,27 @@
-import { NavLink } from "react-router-dom";
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { navLinks } from "../constants/navLinks";
 //------------- Import hooks -------------
 import { useAuth } from "../hooks/useAuth";
 import { useSignOut } from "../hooks/useSignOut";
 
-const getLinkClass = ({ isActive }: { isActive: boolean }) =>
-  isActive ? "nav-link nav-link--active" : "nav-link";
+// ------------- Active link (current path and subpaths) -------------
+const getNavLinkProps = (pathname: string, href: string) => {
+  const isActive = pathname === href || pathname.startsWith(`${href}/`);
+
+  return {
+    href,
+    className: isActive ? "nav-link nav-link--active" : "nav-link",
+    "aria-current": isActive ? ("page" as const) : undefined,
+  };
+};
 
 export const NavPages = () => {
   // ------------- State -------------
   const { authState } = useAuth();
   const { handleSignOut, signOutError, isSigningOut } = useSignOut();
+  const pathname = usePathname();
 
   const isOwner =
     authState.status === "authenticated" &&
@@ -20,23 +31,25 @@ export const NavPages = () => {
   return (
     <header className="app-header">
       <div className="app-header__inner">
-        <NavLink to="/home" end className="brand">
+        <Link
+          href="/home"
+          className="brand"
+          aria-current={pathname === "/home" ? "page" : undefined}
+        >
           Sistema Restaurante
-        </NavLink>
+        </Link>
 
         <div className="nav-list">
           <nav aria-label="Navegação principal" className="nav-list">
             {navLinks.map((link) => (
-              <NavLink key={link.to} to={link.to} className={getLinkClass}>
+              <Link key={link.to} {...getNavLinkProps(pathname, link.to)}>
                 {link.label}
-              </NavLink>
+              </Link>
             ))}
 
             {/* ------------- Owner link ------------- */}
             {isOwner && (
-              <NavLink to="/ownerPage" className={getLinkClass}>
-                Empresa
-              </NavLink>
+              <Link {...getNavLinkProps(pathname, "/ownerPage")}>Empresa</Link>
             )}
           </nav>
 

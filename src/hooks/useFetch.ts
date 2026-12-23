@@ -18,6 +18,7 @@ export const useFetch = <T>({
   const refetch = () => {
     setRefetchIndex((prev) => prev + 1);
   };
+  
   useEffect(() => {
     let ignore = false;
     const executeFetch = async () => {

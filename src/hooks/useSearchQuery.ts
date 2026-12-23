@@ -1,28 +1,43 @@
-import { useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+
 //------------- Manage search query in URL -------------
 export const useSearchQuery = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const searchParams = useSearchParams();
+  const urlSearch = searchParams.get("search") ?? "";
 
-  const search = searchParams.get("search") ?? "";
+  const [search, setSearch] = useState(urlSearch);
+  const [syncedParams, setSyncedParams] = useState(searchParams);
 
-  const handleSearchChange = (value: string) => {
-    const params = new URLSearchParams(searchParams);
+  if (searchParams !== syncedParams) {
+    setSyncedParams(searchParams);
+    setSearch(urlSearch);
+  }
 
-    if (value.trim()) {
+  // ------------- Update input and URL  -------------
+  const updateSearch = (value: string) => {
+    const params = new URLSearchParams(window.location.search);
+
+    if (value) {
       params.set("search", value);
     } else {
       params.delete("search");
     }
 
-    setSearchParams(params, { replace: true });
+    const query = params.toString();
+
+    setSearch(value);
+    window.history.replaceState(
+      null,
+      "",
+      query ? `?${query}` : window.location.pathname,
+    );
   };
 
-  const clearSearch = () => {
-    const params = new URLSearchParams(searchParams);
-    params.delete("search");
+  const handleSearchChange = (value: string) =>
+    updateSearch(value.trim() ? value : "");
 
-    setSearchParams(params, { replace: true });
-  };
+  const clearSearch = () => updateSearch("");
 
   return {
     search,

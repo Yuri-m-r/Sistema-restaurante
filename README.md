@@ -4,17 +4,14 @@ Aplicação web multiempresa para gestão de cozinha: cadastro de produtos (insu
 
 > Projeto de estudo e portfólio, construído de forma incremental.
 
-**Demo:** (https://yuri-m-r.github.io/Sistema-restaurante/)
-
 ## Tecnologias
 
-- [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/) + [Vite](https://vitejs.dev/)
+- [Next.js](https://nextjs.org/) (App Router) + [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
 - [Tailwind CSS](https://tailwindcss.com/) (classes semânticas centralizadas em `src/index.css`)
-- [React Router](https://reactrouter.com/): rotas protegidas por perfil
 - [Formik](https://formik.org/) + [Yup](https://github.com/jquense/yup): formulários e validação
-- [Supabase](https://supabase.com/): Auth, PostgreSQL, RLS e funções RPC
+- [Supabase](https://supabase.com/): Auth (sessão em cookies via `@supabase/ssr`), PostgreSQL, RLS e funções RPC
 - [Vitest](https://vitest.dev/): testes automatizados
-- GitHub Actions + GitHub Pages: deploy
+- [Vercel](https://vercel.com/): hospedagem
 
 ## Funcionalidades
 
@@ -25,7 +22,7 @@ Aplicação web multiempresa para gestão de cozinha: cadastro de produtos (insu
 - Primeiro acesso: criar uma empresa (vira `owner`) ou entrar por **código de convite** (vira `admin`)
 - Cadastro da empresa com CNPJ mascarado; a validação definitiva (formato e dígitos verificadores, incluindo CNPJ alfanumérico) é feita no banco
 - Página do proprietário com os dados da empresa e gerenciamento de convites (gerar, copiar, cancelar; validade de 7 dias, uso único)
-- Rotas protegidas por estado: visitante, sem empresa, membro e proprietário
+- Rotas protegidas por estado (visitante, sem empresa, membro e proprietário), organizadas em grupos de rotas do App Router
 
 ### Produtos
 
@@ -52,8 +49,9 @@ Aplicação web multiempresa para gestão de cozinha: cadastro de produtos (insu
 - **Chaves estrangeiras compostas** (`company_id` + `id`) impedem que registros de uma empresa referenciem os de outra.
 - **Operações atômicas via RPC** (`create/update_complete_tech_data_sheet`, `create/update_complete_menu`): cabeçalho e itens são gravados na mesma transação.
 - **RPCs `SECURITY DEFINER`** para criar empresa e gerenciar convites, usando `auth.uid()`, com `search_path` fixo, `REVOKE`/`GRANT` explícitos e códigos de erro próprios (`ZC001`–`ZC009`) lidos no front por `error.code`.
-- **Chave `anon` no front é pública por natureza:** a proteção dos dados vem da RLS. Nunca use a `service_role` no front.
+- **A chave publicável no front é pública por natureza:** a proteção dos dados vem da RLS. Nunca use a `service_role` no front.
 - Estado de autenticação tipado como união discriminada (`loading`, `unauthenticated`, `no-company`, `authenticated`, `error`).
+- **Sessão:** guardada em cookies e renovada por `src/proxy.ts`. As guardas de rota rodam no navegador; a autorização real é a do banco (RLS e RPCs).
 
 ## Testes
 
@@ -69,7 +67,7 @@ O isolamento entre empresas e as permissões do banco são verificados por um sc
 
 ### Pré-requisitos
 
-- Node.js e npm
+- Node.js 24 e npm
 - Um projeto no [Supabase](https://supabase.com/)
 
 ### 1. Instalar
@@ -88,11 +86,11 @@ npm install
 
 ### 3. Variáveis de ambiente
 
-Copie `.env.example` para `.env` e preencha com os dados de *Project Settings → API*:
+Copie `.env.example` para `.env.local` e preencha com a URL do projeto e a chave publicável (em *Project Settings* no painel do Supabase):
 
 ```env
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
 ### 4. Rodar
@@ -105,32 +103,34 @@ npm run dev
 
 | Comando | Descrição |
 |---|---|
-| `npm run dev` | Servidor de desenvolvimento |
+| `npm run dev` | Servidor de desenvolvimento (http://localhost:3000) |
 | `npm run build` | Verificação de tipos e build de produção |
+| `npm start` | Servidor do build de produção |
 | `npm run lint` | ESLint |
 | `npm test` | Testes (Vitest) |
 
 ## Deploy
 
-O workflow `.github/workflows/deploy.yml` publica no GitHub Pages a cada push na `main`. Configure em *Settings → Secrets and variables → Actions* os secrets `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, e em *Settings → Pages* a fonte **GitHub Actions**.
+O projeto é preparado para a Vercel. Cadastre `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` nas variáveis de ambiente do projeto **antes do primeiro deploy**, porque o build depende delas.
 
 ## Estrutura
 
 ```text
 src/
 ├── api/          # Chamadas ao Supabase (auth, empresa, produtos, fichas, cardápios)
+├── app/          # Rotas e layouts (App Router); grupos definem o acesso
 ├── components/   # Modais, Modal, Combobox, navegação, ProtectedRoute
 ├── constants/    # Unidades, categorias, dias da semana, links
 ├── context/      # AuthContext e AuthProvider
 ├── errors/       # Erros personalizados (ex.: item em uso)
 ├── hooks/        # useAuth, useFetch, useDebounce, useSignOut...
 ├── layouts/      # Layout principal
-├── pages/        # Login, SignUp, FirstAccess, Home, Products, TechDataSheets, Menus, OwnerPage, NotFound
+├── lib/supabase/ # Clientes Supabase (navegador, servidor e proxy)
 ├── types/        # Tipos TypeScript
 ├── utils/        # Funções utilitárias (com testes)
 ├── validation/   # Schemas Yup
-├── App.tsx       # Rotas
-└── main.tsx
+├── views/        # Telas: Login, SignUp, FirstAccess, Home, Products, TechDataSheets, Menus, OwnerPage, NotFound
+└── proxy.ts      # Renovação da sessão
 supabase/
 ├── migrations/   # Schema, RPCs, triggers, RLS
 └── tests/        # Testes SQL de isolamento

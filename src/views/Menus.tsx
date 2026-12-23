@@ -1,3 +1,4 @@
+"use client";
 // ------------- Import react -------------
 import { useCallback, useState } from "react";
 //------------- Import types -------------

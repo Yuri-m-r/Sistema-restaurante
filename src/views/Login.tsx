@@ -1,7 +1,8 @@
+"use client";
 // ------------- Import react -------------
 import { useState } from "react";
 // ------------- Import router -------------
-import { Link } from "react-router-dom";
+import Link from "next/link";
 //------------- Import types -------------
 import type { LoginFormValues } from "../types/authType";
 // ------------- Import formik -------------
@@ -115,7 +116,7 @@ export const Login = () => {
           {/* ------------- Sign up link ------------- */}
           <p className="home__subtitle">
             Ainda não tem conta?{" "}
-            <Link to="/signup" className="btn btn--ghost btn--sm">
+            <Link href="/signup" className="btn btn--ghost btn--sm">
               Criar conta
             </Link>
           </p>
