@@ -18,6 +18,8 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
+            // Server Components cannot write cookies. The session is
+            // refreshed by src/proxy.ts, so this can be ignored.
           }
         },
       },
