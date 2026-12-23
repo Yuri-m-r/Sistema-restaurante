@@ -4,6 +4,9 @@ Aplicação web multiempresa para gestão de cozinha: cadastro de produtos (insu
 
 > Projeto de estudo e portfólio, construído de forma incremental.
 
+## 🚀 Demonstração
+Acesse a versão online: https://sistema-restaurante-zeta-six.vercel.app/login
+
 ## Tecnologias
 
 - [Next.js](https://nextjs.org/) (App Router) + [React](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
