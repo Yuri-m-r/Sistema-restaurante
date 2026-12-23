@@ -46,4 +46,5 @@ export type RouteAccess = "guest" | "no-company" | "member" | "owner";
 
 export type ProtectedRouteProps = {
   access: RouteAccess;
+  children: ReactNode;
 };
