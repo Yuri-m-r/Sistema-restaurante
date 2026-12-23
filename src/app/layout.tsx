@@ -13,7 +13,6 @@ export default function RootLayout({ children }: PropsWithChildren) {
   return (
     <html lang="en">
       <body>
-        {/* id="root": used by the print styles in index.css */}
         <div id="root">
           <AuthProvider>{children}</AuthProvider>
         </div>

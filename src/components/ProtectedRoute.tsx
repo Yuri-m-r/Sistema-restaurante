@@ -93,6 +93,5 @@ export const ProtectedRoute = ({ access, children }: ProtectedRouteProps) => {
 
   // -------------- Redirect --------------
 
-  // redirect() replaces the history entry (same as <Navigate replace />)
   redirect(getRedirectPath(authState) ?? "/login");
 };
