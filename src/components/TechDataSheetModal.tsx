@@ -17,7 +17,7 @@ import { techDataSheetCategoryOptions } from "../constants/techDataSheetCategory
 import {
   createCompleteTechDataSheet,
   updateCompleteTechDataSheet,
-} from "../api/techDataSheetApi";
+} from "../api/server/techDataSheetActions";
 // ------------- Import components/hooks/utils -------------
 import { useTechDataSheetItem } from "../hooks/useTechDataSheetItem";
 import { Modal } from "./Modal";
@@ -98,56 +98,50 @@ export const TechDataSheetModal = ({
       category: values.category,
       yieldUnit: values.yieldUnit,
     };
-    // ------------- Create tech data sheet -------------
+    const items = products.map((item) => ({
+      productId: item.productId,
+      quantity: Number(item.quantity),
+    }));
+
     try {
+      let result;
+
+      // ------------- Create tech data sheet -------------
       if (mode === "create") {
-        const newDataSheet: NewTechDataSheet = {
-          ...data,
+        const newDataSheet: NewTechDataSheet = { ...data, products: items };
 
-          products: products.map((item) => ({
-            productId: item.productId,
-            quantity: Number(item.quantity),
-          })),
-        };
-
-        const createdDataSheet =
-          await createCompleteTechDataSheet(newDataSheet);
-        onSaved(createdDataSheet);
+        result = await createCompleteTechDataSheet(newDataSheet);
       }
       // ------------- Update tech data sheet -------------
       else {
         if (response.status !== "success") {
           setSubmitError("Não foi possível salvar a ficha técnica");
-          setIsBusy(false);
           return;
         }
 
         const editedDataSheet: EditedTechDataSheet = {
           ...data,
           id: dataSheet.id,
-
-          products: products.map((item) => ({
-            productId: item.productId,
-            quantity: Number(item.quantity),
-          })),
+          products: items,
         };
 
-        const updated = await updateCompleteTechDataSheet(editedDataSheet);
-        onSaved(updated);
+        result = await updateCompleteTechDataSheet(editedDataSheet);
       }
 
+      if (!result.ok) {
+        setSubmitError(result.error);
+        return;
+      }
+
+      onSaved(result.data);
       onClose();
     } catch (error) {
       console.error(error);
-      if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError(
-          mode === "create"
-            ? "Não foi possível criar a ficha técnica"
-            : "Não foi possível salvar a ficha técnica",
-        );
-      }
+      setSubmitError(
+        mode === "create"
+          ? "Não foi possível criar a ficha técnica"
+          : "Não foi possível salvar a ficha técnica",
+      );
     } finally {
       setIsBusy(false);
     }

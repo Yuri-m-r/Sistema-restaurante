@@ -19,7 +19,10 @@ import { validationMenuSchema } from "../validation/menusSchema";
 //------------- Import constants -------------
 import { weekDayOptions } from "../constants/weekDayOptions";
 // ------------- Import api -------------
-import { createCompleteMenu, updateCompleteMenu } from "../api/menuApi";
+import {
+  createCompleteMenu,
+  updateCompleteMenu,
+} from "../api/server/menuActions";
 
 export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
   // ------------- State -------------
@@ -76,49 +79,50 @@ export const MenuModal = ({ mode, onClose, onSaved, menu }: MenuModalProps) => {
       name: fields.name.trim(),
       weekDay: values.weekDay,
     };
-    // ------------- Create menu -------------
+    const menuItemsPayload = techDataSheetsForm.map((item) => ({
+      techDataSheetId: item.techDataSheetId,
+      portionsPredicted: Number(item.portionsPredicted),
+    }));
+
     try {
+      let result;
+
+      // ------------- Create menu -------------
       if (mode === "create") {
-        const newMenu: NewMenu = {
-          ...data,
-          menuItems: techDataSheetsForm.map((item) => ({
-            techDataSheetId: item.techDataSheetId,
-            portionsPredicted: Number(item.portionsPredicted),
-          })),
-        };
-        const createdMenu = await createCompleteMenu(newMenu);
-        onSaved(createdMenu);
+        const newMenu: NewMenu = { ...data, menuItems: menuItemsPayload };
+
+        result = await createCompleteMenu(newMenu);
       }
       // ------------- Update menu -------------
       else {
+        if (menuItems.status !== "success") {
+          setSubmitError("Não foi possível salvar o cardápio");
+          return;
+        }
+
         const editedMenu: EditedMenu = {
           ...data,
           id: menu.id,
-          menuItems: techDataSheetsForm.map((item) => ({
-            techDataSheetId: item.techDataSheetId,
-            portionsPredicted: Number(item.portionsPredicted),
-          })),
+          menuItems: menuItemsPayload,
         };
-        if (menuItems.status !== "success") {
-          setSubmitError("Não foi possível salvar o cardápio");
-          setIsBusy(false);
-          return;
-        }
-        const updatedMenu = await updateCompleteMenu(editedMenu);
-        onSaved(updatedMenu);
+
+        result = await updateCompleteMenu(editedMenu);
       }
+
+      if (!result.ok) {
+        setSubmitError(result.error);
+        return;
+      }
+
+      onSaved(result.data);
       onClose();
     } catch (error) {
       console.error(error);
-      if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError(
-          mode === "create"
-            ? "Não foi possível criar o cardápio"
-            : "Não foi possível salvar o cardápio",
-        );
-      }
+      setSubmitError(
+        mode === "create"
+          ? "Não foi possível criar o cardápio"
+          : "Não foi possível salvar o cardápio",
+      );
     } finally {
       setIsBusy(false);
     }

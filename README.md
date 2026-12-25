@@ -52,6 +52,8 @@ Acesse a versão online: https://sistema-restaurante-zeta-six.vercel.app/login
 - **Chaves estrangeiras compostas** (`company_id` + `id`) impedem que registros de uma empresa referenciem os de outra.
 - **Operações atômicas via RPC** (`create/update_complete_tech_data_sheet`, `create/update_complete_menu`): cabeçalho e itens são gravados na mesma transação.
 - **RPCs `SECURITY DEFINER`** para criar empresa e gerenciar convites, usando `auth.uid()`, com `search_path` fixo, `REVOKE`/`GRANT` explícitos e códigos de erro próprios (`ZC001`–`ZC009`) lidos no front por `error.code`.
+- **Escritas em Server Actions** (`src/api/server`): cada action verifica a sessão (`getClaims`) e o papel do usuário, revalida os dados com os mesmos schemas Yup e devolve `{ ok, data | error }`. Leituras, login, cadastro e logout continuam no navegador.
+- **As actions não substituem a RLS:** um usuário autenticado ainda pode chamar a API do Supabase diretamente, então quem garante o isolamento é o banco.
 - **A chave publicável no front é pública por natureza:** a proteção dos dados vem da RLS. Nunca use a `service_role` no front.
 - Estado de autenticação tipado como união discriminada (`loading`, `unauthenticated`, `no-company`, `authenticated`, `error`).
 - **Sessão:** guardada em cookies e renovada por `src/proxy.ts`. As guardas de rota rodam no navegador; a autorização real é a do banco (RLS e RPCs).
@@ -62,7 +64,7 @@ Acesse a versão online: https://sistema-restaurante-zeta-six.vercel.app/login
 npm test
 ```
 
-Os testes do Vitest cobrem as funções utilitárias: `calcTotalCost`, `groupRequestProducts`, `formatCurrency`, `formatNumber`, `formatCnpj`, `normalizeSearch`, `toCamelCase` e `getRedirectPath`.
+Os testes do Vitest cobrem as funções utilitárias (`calcTotalCost`, `groupRequestProducts`, `formatCurrency`, `formatNumber`, `formatCnpj`, `normalizeSearch`, `toCamelCase` e `getRedirectPath`).
 
 O isolamento entre empresas e as permissões do banco são verificados por um script SQL em `supabase/tests/rls_isolation_test.sql`, executado no SQL Editor do Supabase.
 
@@ -120,12 +122,12 @@ O projeto é preparado para a Vercel. Cadastre `NEXT_PUBLIC_SUPABASE_URL` e `NEX
 
 ```text
 src/
-├── api/          # Chamadas ao Supabase (auth, empresa, produtos, fichas, cardápios)
+├── api/          # Chamadas ao Supabase no navegador (auth e leituras)
+│   └── server/   # Server Actions (escritas), acesso a dados e verificação de acesso
 ├── app/          # Rotas e layouts (App Router); grupos definem o acesso
 ├── components/   # Modais, Modal, Combobox, navegação, ProtectedRoute
 ├── constants/    # Unidades, categorias, dias da semana, links
 ├── context/      # AuthContext e AuthProvider
-├── errors/       # Erros personalizados (ex.: item em uso)
 ├── hooks/        # useAuth, useFetch, useDebounce, useSignOut...
 ├── layouts/      # Layout principal
 ├── lib/supabase/ # Clientes Supabase (navegador, servidor e proxy)
@@ -148,7 +150,7 @@ supabase/
 - **Dois perfis apenas:** `owner` e `admin`. Admin tem as mesmas permissões do proprietário nos dados da empresa, exceto convites e a página da empresa.
 - **Busca no front:** a listagem carrega todos os registros da empresa e filtra no navegador. Adequado para o volume esperado, mas não escala para milhares de itens (sem paginação).
 - **Exclusões simples:** produtos e fichas em uso são bloqueados por chave estrangeira; não há "arquivar" nem histórico de alterações de custo.
-- **Cobertura de testes:** os testes automatizados do front cobrem só funções utilitárias; componentes e chamadas à API ainda não têm testes.
+- **Cobertura de testes:** os testes automatizados cobrem funções utilitárias e Server Actions (com Supabase simulado); componentes e leituras ainda não têm testes.
 - **Categorias fixas:** produtos e fichas técnicas usam listas pré-definidas (categorias, unidades e dias da semana). O usuário só pode escolher entre elas e não consegue criar categorias próprias. Alterar a lista exige mudar o código e a migration do banco.
 
 ## Próximos passos
@@ -160,7 +162,7 @@ supabase/
 - [ ] Remoção de administradores e transferência de propriedade
 - [ ] Paginação e busca no servidor
 - [ ] Testes de componentes
-- [ ] Backend próprio em Node.js
+- [ ] Backend próprio
 - [ ] Implementar cadastro de categorias
 
 ## Autor

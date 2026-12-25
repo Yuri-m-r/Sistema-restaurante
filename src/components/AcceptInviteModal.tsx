@@ -10,7 +10,7 @@ import type {
   AcceptInviteModalProps,
 } from "../types/companyType";
 // ------------- Import api -------------
-import { acceptCompanyInvite } from "../api/companyApi";
+import { acceptCompanyInvite } from "../api/server/companyActions";
 //------------- Import components -------------
 import { Modal } from "./Modal";
 //------------- Import hooks -------------
@@ -33,18 +33,20 @@ export const AcceptInviteModal = ({ onClose }: AcceptInviteModalProps) => {
     setSubmitError(null);
 
     try {
-      const companyMembership = await acceptCompanyInvite({
+      const result = await acceptCompanyInvite({
         code: values.code,
       });
 
-      setCompanyMembership(companyMembership);
-    } catch (error) {
-      console.error(error);
-      if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError("Não foi possível aceitar o convite. Tente novamente.");
+      if (!result.ok) {
+        setSubmitError(result.error);
+        return;
       }
+
+      setCompanyMembership(result.data);
+    } catch (error) {
+      // Network failure or outdated page: the action was not reached
+      console.error(error);
+      setSubmitError("Não foi possível aceitar o convite. Tente novamente.");
     }
   };
 

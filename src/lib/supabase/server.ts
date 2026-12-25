@@ -18,6 +18,8 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
+            // Cookie updates may fail in Server Components, where cookies are read-only.
+            // This is expected and should not interrupt the rendering process.
           }
         },
       },

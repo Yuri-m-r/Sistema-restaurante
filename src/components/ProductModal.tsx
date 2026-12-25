@@ -15,7 +15,7 @@ import { Formik, Form, Field, ErrorMessage } from "formik";
 import { unitOptions } from "../constants/unitOptions";
 import { productCategoryOptions } from "../constants/productCategoryOptions";
 // ------------- Import api -------------
-import { createProduct, updateProduct } from "../api/productApi";
+import { createProduct, updateProduct } from "../api/server/productActions";
 
 export const ProductModal = ({
   onClose,
@@ -57,26 +57,27 @@ export const ProductModal = ({
       category: values.category,
       cost: Number(values.cost),
     };
-    // ------------- Create product -------------
     try {
-      if (mode === "create") {
-        onSaved(await createProduct(data));
-        // ------------- Update product -------------
-      } else {
-        onSaved(await updateProduct({ ...data, id: product.id }));
+      // ------------- Create or update product -------------
+      const result =
+        mode === "create"
+          ? await createProduct(data)
+          : await updateProduct({ ...data, id: product.id });
+
+      if (!result.ok) {
+        setSubmitError(result.error);
+        return;
       }
+
+      onSaved(result.data);
       onClose();
     } catch (error) {
       console.error(error);
-      if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError(
-          mode === "create"
-            ? "Erro ao cadastrar produto"
-            : "Erro ao atualizar produto",
-        );
-      }
+      setSubmitError(
+        mode === "create"
+          ? "Erro ao cadastrar produto"
+          : "Erro ao atualizar produto",
+      );
     } finally {
       setIsBusy(false);
     }
