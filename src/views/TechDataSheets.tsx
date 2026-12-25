@@ -2,7 +2,8 @@
 // ------------- Import react -------------
 import { useState, useCallback } from "react";
 //------------- Import api -------------
-import { searchDataSheets, deleteTechDataSheet } from "../api/techDataSheetApi";
+import { searchDataSheets } from "../api/techDataSheetApi";
+import { deleteTechDataSheet } from "../api/server/techDataSheetActions";
 // ------------- Import types -------------
 import type {
   TechDataSheet,
@@ -16,8 +17,7 @@ import { useProduct } from "../hooks/useProduct";
 import { useDebounce } from "../hooks/useDebounce";
 import { useFetch } from "../hooks/useFetch";
 import { useSearchQuery } from "../hooks/useSearchQuery";
-//------------- Import errors/utils -------------
-import { InUseError } from "../errors/InUseError";
+//------------- Import utils -------------
 import { formatNumber } from "../utils/formatNumber";
 
 export const TechDataSheets = () => {
@@ -57,7 +57,12 @@ export const TechDataSheets = () => {
     setDeletingId(id);
 
     try {
-      await deleteTechDataSheet(id);
+      const result = await deleteTechDataSheet(id);
+
+      if (!result.ok) {
+        setDeleteError(result.error);
+        return;
+      }
 
       setResponse((prev) => {
         if (prev.status === "success") {
@@ -70,11 +75,7 @@ export const TechDataSheets = () => {
       });
     } catch (error) {
       console.error(error);
-      if (error instanceof InUseError) {
-        setDeleteError(error.message);
-      } else {
-        setDeleteError("Erro ao excluir a ficha técnica. Tente novamente.");
-      }
+      setDeleteError("Erro ao excluir a ficha técnica. Tente novamente.");
     } finally {
       setDeletingId(null);
       clearSearch();
