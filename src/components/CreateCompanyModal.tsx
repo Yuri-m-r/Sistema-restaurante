@@ -10,7 +10,7 @@ import type {
   CreateCompanyModalProps,
 } from "../types/companyType";
 // ------------- Import api -------------
-import { createCompany } from "../api/companyApi";
+import { createCompany } from "../api/server/companyActions";
 //------------- Import components -------------
 import { Modal } from "./Modal";
 //------------- Import hooks -------------
@@ -36,19 +36,20 @@ export const CreateCompanyModal = ({ onClose }: CreateCompanyModalProps) => {
     setSubmitError(null);
 
     try {
-      const companyMembership = await createCompany({
+      const result = await createCompany({
         name: values.name,
         cnpj: values.cnpj,
       });
 
-      setCompanyMembership(companyMembership);
+      if (!result.ok) {
+        setSubmitError(result.error);
+        return;
+      }
+
+      setCompanyMembership(result.data);
     } catch (error) {
       console.error(error);
-      if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError("Não foi possível criar a empresa. Tente novamente.");
-      }
+      setSubmitError("Não foi possível criar a empresa. Tente novamente.");
     }
   };
 

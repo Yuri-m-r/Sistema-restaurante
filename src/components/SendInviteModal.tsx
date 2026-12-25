@@ -3,11 +3,11 @@ import { useState } from "react";
 //------------- Import types -------------
 import type { SendInviteModalProps } from "../types/companyType";
 // ------------- Import api -------------
+import { listCompanyInvites } from "../api/companyApi";
 import {
   cancelCompanyInvite,
   createCompanyInvite,
-  listCompanyInvites,
-} from "../api/companyApi";
+} from "../api/server/companyActions";
 //------------- Import components -------------
 import { Modal } from "./Modal";
 //------------- Import hooks -------------
@@ -41,15 +41,17 @@ export const SendInviteModal = ({ onClose }: SendInviteModalProps) => {
     setIsCreating(true);
 
     try {
-      await createCompanyInvite();
+      const result = await createCompanyInvite();
+
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+
       refetch();
     } catch (error) {
       console.error(error);
-      if (error instanceof Error) {
-        setActionError(error.message);
-      } else {
-        setActionError("Não foi possível gerar o convite. Tente novamente.");
-      }
+      setActionError("Não foi possível gerar o convite. Tente novamente.");
     } finally {
       setIsCreating(false);
     }
@@ -61,15 +63,17 @@ export const SendInviteModal = ({ onClose }: SendInviteModalProps) => {
     setCancelingId(inviteId);
 
     try {
-      await cancelCompanyInvite(inviteId);
+      const result = await cancelCompanyInvite(inviteId);
+
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+
       refetch();
     } catch (error) {
       console.error(error);
-      if (error instanceof Error) {
-        setActionError(error.message);
-      } else {
-        setActionError("Não foi possível cancelar o convite. Tente novamente.");
-      }
+      setActionError("Não foi possível cancelar o convite. Tente novamente.");
     } finally {
       setCancelingId(null);
     }
