@@ -38,3 +38,6 @@ export type UseFetchProps<T> = {
   errorMessage: string;
   keepPreviousData?: boolean;
 };
+// ------------- Server Action result -------------
+export type ActionResult<T = null> =
+  { ok: true; data: T } | { ok: false; error: string };
