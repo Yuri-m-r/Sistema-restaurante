@@ -2,7 +2,8 @@
 // ------------- Import react -------------
 import { useState, useCallback } from "react";
 // ------------- Import api -------------
-import { deleteProduct, searchProducts } from "../api/productApi";
+import { searchProducts } from "../api/productApi";
+import { deleteProduct } from "../api/server/productActions";
 // ------------- Import types -------------
 import type { Product, ProductModalState } from "../types/productType";
 // ------------- Import components -------------
@@ -11,8 +12,7 @@ import { ProductModal } from "../components/ProductModal";
 import { useDebounce } from "../hooks/useDebounce";
 import { useFetch } from "../hooks/useFetch";
 import { useSearchQuery } from "../hooks/useSearchQuery";
-//------------- Import errors / utils -------------
-import { InUseError } from "../errors/InUseError";
+//------------- Import utils -------------
 import { formatCurrency } from "../utils/formatCurrency";
 
 export const Products = () => {
@@ -51,7 +51,13 @@ export const Products = () => {
     setDeletingId(id);
 
     try {
-      await deleteProduct(id);
+      const result = await deleteProduct(id);
+
+      if (!result.ok) {
+        setDeleteError(result.error);
+        return;
+      }
+
       setResponse((prev) => {
         if (prev.status === "success") {
           return {
@@ -63,11 +69,7 @@ export const Products = () => {
       });
     } catch (error) {
       console.error(error);
-      if (error instanceof InUseError) {
-        setDeleteError(error.message);
-      } else {
-        setDeleteError("Erro ao excluir produto");
-      }
+      setDeleteError("Erro ao excluir produto");
     } finally {
       clearSearch();
       setDeletingId(null);
