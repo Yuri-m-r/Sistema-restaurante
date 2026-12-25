@@ -4,7 +4,8 @@ import { useCallback, useState } from "react";
 //------------- Import types -------------
 import type { Menu, MenuModalState } from "../types/menuType";
 // ------------- Import api -------------
-import { searchMenus, deleteMenu } from "../api/menuApi";
+import { searchMenus } from "../api/menuApi";
+import { deleteMenu } from "../api/server/menuActions";
 //------------- Import components -------------
 import { MenuModal } from "../components/MenuModal";
 import { MenuViewModal } from "../components/MenuViewModal";
@@ -52,7 +53,13 @@ export const Menus = () => {
     setDeletingId(id);
 
     try {
-      await deleteMenu(id);
+      const result = await deleteMenu(id);
+
+      if (!result.ok) {
+        setDeleteError(result.error);
+        return;
+      }
+
       setResponse((prev) => {
         if (prev.status === "success") {
           return {

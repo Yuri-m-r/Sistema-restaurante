@@ -27,3 +27,13 @@ export const validationMenuSchema = Yup.object().shape({
     .of(techDataSheetForm)
     .min(1, "Adicione ao menos um preparo"),
 });
+
+// ------------- Payload received by the Server Actions -------------
+export const validationMenuPayloadSchema = validationMenuSchema
+  .omit(["techDataSheetsForm"])
+  .shape({
+    menuItems: Yup.array()
+      .of(techDataSheetForm)
+      .min(1, "Adicione ao menos um preparo")
+      .required("Adicione ao menos um preparo"),
+  });
